@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>A night for Yara</title>
+  <meta name="description" content="Open it when we're on the call.">
+  <meta property="og:title" content="A night for Yara">
+  <meta property="og:description" content="Open it when we're on the call.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1b1030">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l3.2 10.8L30 16l-10.8 3.2L16 30l-3.2-10.8L2 16l10.8-3.2z' fill='%23f5c46b'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <main id="app">
+
+    <!-- Envelope and letter -->
+    <section class="screen screen-intro" id="intro" hidden>
+      <div class="env-stage" id="env-stage">
+        <button class="envelope" id="envelope" type="button" aria-label="Open the envelope for Yara">
+          <span class="env-back"></span>
+          <span class="env-peek"></span>
+          <span class="env-front"></span>
+          <span class="env-flap"></span>
+          <span class="env-to" aria-hidden="true">For Yara</span>
+          <span class="env-seal" aria-hidden="true">L</span>
+        </button>
+        <p class="env-hint">Tap the envelope to open it</p>
+      </div>
+
+      <article class="letter" id="letter" hidden>
+        <h1 class="letter-greeting" tabindex="-1">Yara,</h1>
+        <p>Tonight I'm taking you out. Not anywhere with a door, just here, across our two screens.</p>
+        <p>I made us four little games, and I'm saving one question for the very end.</p>
+        <p>Get comfortable, grab something sweet, and keep me on the call.</p>
+        <p class="letter-sign">Layth</p>
+        <a class="btn btn-gold btn-wide" href="#hub">Start our night</a>
+      </article>
+    </section>
+
+    <!-- The evening's program -->
+    <section class="screen screen-hub" id="hub" hidden>
+      <header class="hub-head">
+        <h1 tabindex="-1">Our night</h1>
+        <p class="hub-sub">Layth and Yara, Friday, December 4</p>
+      </header>
+
+      <svg class="constellation" id="constellation" role="img" aria-label="A constellation that turns into a heart as we play"></svg>
+      <p class="hub-progress" id="hub-progress"></p>
+
+      <ol class="program">
+        <li>
+          <a class="stop" href="#questions" data-stop="questions">
+            <span class="stop-num">1</span>
+            <span class="stop-text"><span class="stop-name">Question cards</span><span class="stop-desc">Three rounds, from easy to sweet</span></span>
+            <span class="stop-done"></span>
+          </a>
+        </li>
+        <li>
+          <a class="stop" href="#thisthat" data-stop="thisthat">
+            <span class="stop-num">2</span>
+            <span class="stop-text"><span class="stop-name">This or that</span><span class="stop-desc">Pick, then reveal on 3</span></span>
+            <span class="stop-done"></span>
+          </a>
+        </li>
+        <li>
+          <a class="stop" href="#wheel" data-stop="wheel">
+            <span class="stop-num">3</span>
+            <span class="stop-text"><span class="stop-name">Spin the wheel</span><span class="stop-desc">Little dares, no backing out</span></span>
+            <span class="stop-done"></span>
+          </a>
+        </li>
+        <li>
+          <a class="stop" href="#draw" data-stop="draw">
+            <span class="stop-num">4</span>
+            <span class="stop-text"><span class="stop-name">Draw each other</span><span class="stop-desc">60 seconds, then show the camera</span></span>
+            <span class="stop-done"></span>
+          </a>
+        </li>
+        <li>
+          <a class="stop stop-finale" href="#finale" data-stop="finale">
+            <span class="stop-num">5</span>
+            <span class="stop-text"><span class="stop-name">The last question</span><span class="stop-desc">Save this one for the end</span></span>
+            <span class="stop-done"></span>
+          </a>
+        </li>
+      </ol>
+
+      <p class="hub-note">Keep our call running in the background. Picture-in-picture works.</p>
+    </section>
+
+    <!-- Question cards -->
+    <section class="screen" id="questions" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Question cards</h2>
+      <p class="lede">Turn a card over and take turns answering. Go as deep as you like.</p>
+
+      <div class="rounds" role="group" aria-label="Round">
+        <button class="round" type="button" data-round="0" aria-pressed="true">Light</button>
+        <button class="round" type="button" data-round="1" aria-pressed="false">Deeper</button>
+        <button class="round" type="button" data-round="2" aria-pressed="false">Sweet</button>
+      </div>
+
+      <div class="deck">
+        <button class="qcard" id="qcard" type="button" data-round="0">
+          <span class="qcard-inner" id="qcard-inner">
+            <span class="qface qface-front">
+              <span class="qface-mark" aria-hidden="true">✦</span>
+              <span class="qface-round" id="q-round">Light round</span>
+              <span class="qface-tap">Tap to turn over</span>
+            </span>
+            <span class="qface qface-back">
+              <span class="q-turn" id="q-turn">Yara answers first</span>
+              <span class="q-text" id="q-text"></span>
+              <span class="q-mark" aria-hidden="true">✦</span>
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <p class="deck-count" id="q-count">1 of 8</p>
+      <div class="deck-nav">
+        <button class="btn btn-ghost" id="q-prev" type="button">Previous</button>
+        <button class="btn btn-gold" id="q-next" type="button">Next card</button>
+      </div>
+    </section>
+
+    <!-- This or that -->
+    <section class="screen" id="thisthat" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">This or that</h2>
+      <p class="lede">Both of you pick on your own phone, then reveal at the same time.</p>
+
+      <div id="tt-game">
+        <p class="tt-meta"><span id="tt-count">Pair 1 of 15</span><span id="tt-matches">0 matches</span></p>
+        <div class="tt-pair">
+          <button class="tt-opt" id="tt-a" type="button" aria-pressed="false"></button>
+          <span class="tt-or" aria-hidden="true">or</span>
+          <button class="tt-opt" id="tt-b" type="button" aria-pressed="false"></button>
+        </div>
+        <button class="btn btn-gold btn-wide" id="tt-reveal" type="button" disabled>Pick one first</button>
+      </div>
+
+      <div class="tt-done" id="tt-done" hidden>
+        <h3>That's all of them</h3>
+        <p class="tt-summary" id="tt-summary"></p>
+        <div class="stack">
+          <button class="btn btn-gold btn-wide" id="tt-again" type="button">Play again</button>
+          <a class="btn btn-ghost btn-wide" href="#hub">Back to our night</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Spin the wheel -->
+    <section class="screen" id="wheel" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Spin the wheel</h2>
+      <p class="lede">Spin it and do whatever it lands on. No backing out.</p>
+
+      <div class="turns" role="group" aria-label="Up next">
+        <span class="turns-label">Up next</span>
+        <button class="turn" type="button" data-who="her" aria-pressed="true">Yara</button>
+        <button class="turn" type="button" data-who="me" aria-pressed="false">Layth</button>
+      </div>
+
+      <div class="wheel-wrap">
+        <span class="wheel-pointer" aria-hidden="true"></span>
+        <div class="wheel-disc" id="wheel-disc">
+          <svg id="wheel-svg" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+        </div>
+        <button class="wheel-spin" id="wheel-spin" type="button">Spin</button>
+      </div>
+
+      <div class="dare" id="dare" aria-live="polite">
+        <p class="dare-who" id="dare-who"></p>
+        <p class="dare-text" id="dare-text"></p>
+      </div>
+    </section>
+
+    <!-- Draw each other -->
+    <section class="screen" id="draw" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Draw each other</h2>
+      <p class="lede">Draw the person on your call. You get 60 seconds, then hold it up to the camera.</p>
+
+      <div class="draw-tools">
+        <div class="swatches" role="group" aria-label="Colour">
+          <button class="swatch" type="button" style="--c:#2a1745" data-ink="#2a1745" aria-pressed="true" aria-label="Plum"></button>
+          <button class="swatch" type="button" style="--c:#d9466f" data-ink="#d9466f" aria-pressed="false" aria-label="Rose"></button>
+          <button class="swatch" type="button" style="--c:#e0a634" data-ink="#e0a634" aria-pressed="false" aria-label="Gold"></button>
+          <button class="swatch" type="button" style="--c:#4a7fd1" data-ink="#4a7fd1" aria-pressed="false" aria-label="Blue"></button>
+          <button class="swatch" type="button" style="--c:#3d9a6b" data-ink="#3d9a6b" aria-pressed="false" aria-label="Green"></button>
+        </div>
+        <div class="sizes" role="group" aria-label="Brush">
+          <button class="size" type="button" data-size="4" aria-pressed="true">Thin</button>
+          <button class="size" type="button" data-size="12" aria-pressed="false">Thick</button>
+        </div>
+        <button class="btn btn-ghost btn-small" id="draw-clear" type="button">Clear</button>
+      </div>
+
+      <div class="pad-wrap" id="pad-wrap">
+        <canvas id="pad" aria-label="Drawing area"></canvas>
+        <span class="pad-timer" id="pad-timer">1:00</span>
+      </div>
+
+      <div class="draw-actions">
+        <button class="btn btn-gold" id="draw-start" type="button">Start timer</button>
+        <button class="btn btn-ghost" id="draw-save" type="button">Save drawing</button>
+      </div>
+    </section>
+
+    <!-- The last question -->
+    <section class="screen" id="finale" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+
+      <div id="fin-pick">
+        <h2 tabindex="-1">The last question</h2>
+        <p class="lede">First, an easy one. If we planned our next date, a real one, which would you pick?</p>
+        <div class="plans" id="plans" role="radiogroup" aria-label="Our next date"></div>
+        <button class="btn btn-gold btn-wide" id="fin-next" type="button" disabled>Pick one first</button>
+      </div>
+
+      <div id="fin-ask" hidden>
+        <h2 tabindex="-1">So, Yara, is it a date?</h2>
+        <p class="fin-plan" id="fin-plan"></p>
+        <div class="yn-zone" id="yn-zone">
+          <button class="btn btn-yes" id="btn-yes" type="button">Yes</button>
+          <button class="btn btn-no" id="btn-no" type="button">No</button>
+        </div>
+        <button class="linklike" id="fin-change" type="button">Change the plan</button>
+      </div>
+
+      <div class="fin-yes" id="fin-yes" hidden>
+        <h2 tabindex="-1">It's a date.</h2>
+        <p class="fin-plan" id="fin-plan-2"></p>
+        <p class="fin-note">I'll take care of the rest. Thank you for tonight.</p>
+        <p class="letter-sign">Layth</p>
+        <div class="stack">
+          <a class="btn btn-gold btn-wide" id="fin-share" target="_blank" rel="noopener">Tell Layth on WhatsApp</a>
+          <a class="btn btn-ghost btn-wide" href="#hub">See our sky</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="overlay" id="overlay" hidden>
+    <div class="ov-card" id="ov-card" role="dialog" aria-modal="true" aria-label="Reveal"></div>
+  </div>
+
+  <canvas id="hearts" aria-hidden="true"></canvas>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
