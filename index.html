@@ -14,16 +14,40 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="games/boards.css">
+  <link rel="stylesheet" href="games/duels.css">
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
 
+  <p class="presence" id="presence" role="status" hidden></p>
+
   <main id="app">
 
-    <!-- Envelope and letter -->
+    <!-- Missing link key: the room refuses to open -->
+    <section class="screen screen-center" id="nokey" hidden>
+      <h1 tabindex="-1">Almost there</h1>
+      <p class="lede center" id="nokey-text">This link is missing its key. Open the exact link Layth sent you.</p>
+    </section>
+
+    <!-- Who is holding this phone -->
+    <section class="screen screen-center" id="who" hidden>
+      <h1 tabindex="-1">Who's this?</h1>
+      <p class="lede center">Pick your name. This phone will remember it.</p>
+      <div class="who-pick">
+        <button class="who-btn who-yara" type="button" data-role="yara">I'm Yara</button>
+        <button class="who-btn who-layth" type="button" data-role="layth">I'm Layth</button>
+      </div>
+    </section>
+
+    <!-- Waiting room, envelope and letter -->
     <section class="screen screen-intro" id="intro" hidden>
       <div class="env-stage" id="env-stage">
-        <button class="envelope" id="envelope" type="button" aria-label="Open the envelope for Yara">
+        <div class="lobby" id="lobby" aria-live="polite">
+          <span class="lobby-person" data-role="layth"><span class="dot"></span>Layth</span>
+          <span class="lobby-person" data-role="yara"><span class="dot"></span>Yara</span>
+        </div>
+        <button class="envelope" id="envelope" type="button" aria-label="Open the envelope for Yara" disabled>
           <span class="env-back"></span>
           <span class="env-peek"></span>
           <span class="env-front"></span>
@@ -31,16 +55,16 @@
           <span class="env-to" aria-hidden="true">For Yara</span>
           <span class="env-seal" aria-hidden="true">L</span>
         </button>
-        <p class="env-hint">Tap the envelope to open it</p>
+        <p class="env-hint" id="env-hint">Waiting for both of you…</p>
       </div>
 
       <article class="letter" id="letter" hidden>
         <h1 class="letter-greeting" tabindex="-1">Yara,</h1>
-        <p>Tonight I'm taking you out. Not anywhere with a door, just here, across our two screens.</p>
-        <p>I made us four little games, and I'm saving one question for the very end.</p>
+        <p>Tonight I'm taking you out. Not anywhere with a door, just here, on one page we're both looking at.</p>
+        <p>Everything you tap, I see. There are games to talk, games to win, one we can only win together, and one question I'm saving for the very end.</p>
         <p>Get comfortable, grab something sweet, and keep me on the call.</p>
         <p class="letter-sign">Layth</p>
-        <a class="btn btn-gold btn-wide" href="#hub">Start our night</a>
+        <button class="btn btn-gold btn-wide" id="letter-start" type="button">Start our night</button>
       </article>
     </section>
 
@@ -54,52 +78,41 @@
       <svg class="constellation" id="constellation" role="img" aria-label="A constellation that turns into a heart as we play"></svg>
       <p class="hub-progress" id="hub-progress"></p>
 
-      <ol class="program">
-        <li>
-          <a class="stop" href="#questions" data-stop="questions">
-            <span class="stop-num">1</span>
-            <span class="stop-text"><span class="stop-name">Question cards</span><span class="stop-desc">Three rounds, from easy to sweet</span></span>
-            <span class="stop-done"></span>
-          </a>
-        </li>
-        <li>
-          <a class="stop" href="#thisthat" data-stop="thisthat">
-            <span class="stop-num">2</span>
-            <span class="stop-text"><span class="stop-name">This or that</span><span class="stop-desc">Pick, then reveal on 3</span></span>
-            <span class="stop-done"></span>
-          </a>
-        </li>
-        <li>
-          <a class="stop" href="#wheel" data-stop="wheel">
-            <span class="stop-num">3</span>
-            <span class="stop-text"><span class="stop-name">Spin the wheel</span><span class="stop-desc">Little dares, no backing out</span></span>
-            <span class="stop-done"></span>
-          </a>
-        </li>
-        <li>
-          <a class="stop" href="#draw" data-stop="draw">
-            <span class="stop-num">4</span>
-            <span class="stop-text"><span class="stop-name">Draw each other</span><span class="stop-desc">60 seconds, then show the camera</span></span>
-            <span class="stop-done"></span>
-          </a>
-        </li>
-        <li>
-          <a class="stop stop-finale" href="#finale" data-stop="finale">
-            <span class="stop-num">5</span>
-            <span class="stop-text"><span class="stop-name">The last question</span><span class="stop-desc">Save this one for the end</span></span>
-            <span class="stop-done"></span>
-          </a>
-        </li>
-      </ol>
+      <h3 class="program-head">Talk</h3>
+      <ul class="program">
+        <li><a class="stop" href="#questions" data-stop="questions"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Question cards</span><span class="stop-desc">Three rounds, from easy to sweet</span></span><span class="stop-done"></span></a></li>
+        <li><a class="stop" href="#thisthat" data-stop="thisthat"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">This or that</span><span class="stop-desc">Pick in secret, reveal together</span></span><span class="stop-done"></span></a></li>
+      </ul>
 
-      <p class="hub-note">Keep our call running in the background. Picture-in-picture works.</p>
+      <h3 class="program-head">Play</h3>
+      <ul class="program">
+        <li><a class="stop" href="#wheel" data-stop="wheel"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Spin the wheel</span><span class="stop-desc">Little dares, no backing out</span></span><span class="stop-done"></span></a></li>
+        <li><a class="stop" href="#draw" data-stop="draw"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Draw each other</span><span class="stop-desc">60 seconds, then the big reveal</span></span><span class="stop-done"></span></a></li>
+      </ul>
+
+      <h3 class="program-head">Head to head</h3>
+      <ul class="program">
+        <li><a class="stop" href="#four" data-stop="four"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Four in a row</span><span class="stop-desc">Line up four before the other does</span></span><span class="stop-done"></span></a></li>
+        <li><a class="stop" href="#ttt" data-stop="ttt"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Tic-tac-toe</span><span class="stop-desc">Quick rounds, running score</span></span><span class="stop-done"></span></a></li>
+        <li><a class="stop" href="#rps" data-stop="rps"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Rock paper scissors</span><span class="stop-desc">Best of five</span></span><span class="stop-done"></span></a></li>
+        <li><a class="stop" href="#dots" data-stop="dots"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Dots and boxes</span><span class="stop-desc">Close a box, go again</span></span><span class="stop-done"></span></a></li>
+      </ul>
+
+      <h3 class="program-head">Together</h3>
+      <ul class="program">
+        <li><a class="stop" href="#mind" data-stop="mind"><span class="stop-mark" aria-hidden="true">✦</span><span class="stop-text"><span class="stop-name">Mind sync</span><span class="stop-desc">Keep guessing until you say the same word</span></span><span class="stop-done"></span></a></li>
+      </ul>
+
+      <ul class="program program-last">
+        <li><a class="stop stop-finale" href="#finale" data-stop="finale"><span class="stop-mark" aria-hidden="true">♥</span><span class="stop-text"><span class="stop-name">The last question</span><span class="stop-desc">Save this one for the end</span></span><span class="stop-done"></span></a></li>
+      </ul>
     </section>
 
     <!-- Question cards -->
     <section class="screen" id="questions" hidden>
       <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
       <h2 tabindex="-1">Question cards</h2>
-      <p class="lede">Turn a card over and take turns answering. Go as deep as you like.</p>
+      <p class="lede">Turn a card over and take turns answering. Either of you can flip, and both screens follow.</p>
 
       <div class="rounds" role="group" aria-label="Round">
         <button class="round" type="button" data-round="0" aria-pressed="true">Light</button>
@@ -124,7 +137,7 @@
         </button>
       </div>
 
-      <p class="deck-count" id="q-count">1 of 8</p>
+      <p class="deck-count" id="q-count">Card 1 of 8</p>
       <div class="deck-nav">
         <button class="btn btn-ghost" id="q-prev" type="button">Previous</button>
         <button class="btn btn-gold" id="q-next" type="button">Next card</button>
@@ -135,7 +148,7 @@
     <section class="screen" id="thisthat" hidden>
       <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
       <h2 tabindex="-1">This or that</h2>
-      <p class="lede">Both of you pick on your own phone, then reveal at the same time.</p>
+      <p class="lede">Pick in secret. The moment you've both picked, it counts down and shows you both.</p>
 
       <div id="tt-game">
         <p class="tt-meta"><span id="tt-count">Pair 1 of 15</span><span id="tt-matches">0 matches</span></p>
@@ -144,7 +157,7 @@
           <span class="tt-or" aria-hidden="true">or</span>
           <button class="tt-opt" id="tt-b" type="button" aria-pressed="false"></button>
         </div>
-        <button class="btn btn-gold btn-wide" id="tt-reveal" type="button" disabled>Pick one first</button>
+        <p class="wait-note" id="tt-status" aria-live="polite"></p>
       </div>
 
       <div class="tt-done" id="tt-done" hidden>
@@ -161,18 +174,16 @@
     <section class="screen" id="wheel" hidden>
       <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
       <h2 tabindex="-1">Spin the wheel</h2>
-      <p class="lede">Spin it and do whatever it lands on. No backing out.</p>
+      <p class="lede">Either of you spins, both wheels turn. Do whatever it lands on.</p>
 
-      <div class="turns" role="group" aria-label="Up next">
-        <span class="turns-label">Up next</span>
-        <button class="turn" type="button" data-who="her" aria-pressed="true">Yara</button>
-        <button class="turn" type="button" data-who="me" aria-pressed="false">Layth</button>
-      </div>
+      <p class="turns-line" id="turns-line"></p>
 
       <div class="wheel-wrap">
         <span class="wheel-pointer" aria-hidden="true"></span>
-        <div class="wheel-disc" id="wheel-disc">
-          <svg id="wheel-svg" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+        <div class="wheel-clip">
+          <div class="wheel-disc" id="wheel-disc">
+            <svg id="wheel-svg" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+          </div>
         </div>
         <button class="wheel-spin" id="wheel-spin" type="button">Spin</button>
       </div>
@@ -186,8 +197,8 @@
     <!-- Draw each other -->
     <section class="screen" id="draw" hidden>
       <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
-      <h2 tabindex="-1">Draw each other</h2>
-      <p class="lede">Draw the person on your call. You get 60 seconds, then hold it up to the camera.</p>
+      <h2 tabindex="-1" id="draw-title">Draw each other</h2>
+      <p class="lede" id="draw-lede">Start the timer and you both get 60 seconds. When it ends, both drawings appear side by side.</p>
 
       <div class="draw-tools">
         <div class="swatches" role="group" aria-label="Colour">
@@ -215,13 +226,53 @@
       </div>
     </section>
 
+    <!-- Four in a row (games/boards.js) -->
+    <section class="screen" id="four" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Four in a row</h2>
+      <p class="lede">Take turns dropping a disc. Four in a line, any direction, wins.</p>
+      <div class="game-body" id="four-body"></div>
+    </section>
+
+    <!-- Tic-tac-toe (games/boards.js) -->
+    <section class="screen" id="ttt" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Tic-tac-toe</h2>
+      <p class="lede">Three in a line wins. The loser starts the next one.</p>
+      <div class="game-body" id="ttt-body"></div>
+    </section>
+
+    <!-- Rock paper scissors (games/duels.js) -->
+    <section class="screen" id="rps" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Rock paper scissors</h2>
+      <p class="lede">Pick in secret. First to three wins.</p>
+      <div class="game-body" id="rps-body"></div>
+    </section>
+
+    <!-- Dots and boxes (games/boards.js) -->
+    <section class="screen" id="dots" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Dots and boxes</h2>
+      <p class="lede">Draw a line on your turn. Close a box and it's yours, and you go again.</p>
+      <div class="game-body" id="dots-body"></div>
+    </section>
+
+    <!-- Mind sync (games/duels.js) -->
+    <section class="screen" id="mind" hidden>
+      <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
+      <h2 tabindex="-1">Mind sync</h2>
+      <p class="lede">You both type a word. Then a word that links the two. Keep going until you say the same one.</p>
+      <div class="game-body" id="mind-body"></div>
+    </section>
+
     <!-- The last question -->
     <section class="screen" id="finale" hidden>
       <a class="back" href="#hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Our night</a>
 
       <div id="fin-pick">
-        <h2 tabindex="-1">The last question</h2>
-        <p class="lede">First, an easy one. If we planned our next date, a real one, which would you pick?</p>
+        <h2 tabindex="-1" id="fin-pick-title">The last question</h2>
+        <p class="lede" id="fin-pick-lede">First, an easy one. If we planned our next date, a real one, which would you pick?</p>
         <div class="plans" id="plans" role="radiogroup" aria-label="Our next date"></div>
         <button class="btn btn-gold btn-wide" id="fin-next" type="button" disabled>Pick one first</button>
       </div>
@@ -229,6 +280,7 @@
       <div id="fin-ask" hidden>
         <h2 tabindex="-1">So, Yara, is it a date?</h2>
         <p class="fin-plan" id="fin-plan"></p>
+        <p class="wait-note" id="fin-watch" hidden>Yara is answering. Watch the No button try to escape.</p>
         <div class="yn-zone" id="yn-zone">
           <button class="btn btn-yes" id="btn-yes" type="button">Yes</button>
           <button class="btn btn-no" id="btn-no" type="button">No</button>
@@ -237,17 +289,19 @@
       </div>
 
       <div class="fin-yes" id="fin-yes" hidden>
-        <h2 tabindex="-1">It's a date.</h2>
+        <h2 tabindex="-1" id="fin-yes-title">It's a date.</h2>
         <p class="fin-plan" id="fin-plan-2"></p>
-        <p class="fin-note">I'll take care of the rest. Thank you for tonight.</p>
+        <p class="fin-note" id="fin-yes-note">I'll take care of the rest. Thank you for tonight.</p>
         <p class="letter-sign">Layth</p>
         <div class="stack">
-          <a class="btn btn-gold btn-wide" id="fin-share" target="_blank" rel="noopener">Tell Layth on WhatsApp</a>
+          <a class="btn btn-gold btn-wide" id="fin-share" target="_blank" rel="noopener">Send it to Layth on WhatsApp</a>
           <a class="btn btn-ghost btn-wide" href="#hub">See our sky</a>
         </div>
       </div>
     </section>
   </main>
+
+  <button class="love-btn" id="love-btn" type="button" aria-label="Send hearts" hidden>♥</button>
 
   <div class="overlay" id="overlay" hidden>
     <div class="ov-card" id="ov-card" role="dialog" aria-modal="true" aria-label="Reveal"></div>
@@ -255,6 +309,9 @@
 
   <canvas id="hearts" aria-hidden="true"></canvas>
 
+  <script src="sync.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="games/boards.js" defer></script>
+  <script src="games/duels.js" defer></script>
 </body>
 </html>

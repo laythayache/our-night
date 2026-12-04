@@ -2,9 +2,6 @@
 
 /* ================= Content: edit freely ================= */
 
-const ME = 'Layth';
-const HER = 'Yara';
-
 const ROUNDS = [
   {
     name: 'Light',
@@ -90,6 +87,7 @@ const NO_LINES = ['No', 'Are you sure?', 'Think again', 'Yara…', 'Wrong button
 
 /* ================= Helpers ================= */
 
+const room = window.room;
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -118,329 +116,51 @@ function validIndex(i, length) {
   return Number.isInteger(i) && i >= 0 && i < length;
 }
 
-/* ================= Saved progress ================= */
-
-const STORE_KEY = 'yara-date-v1';
-
-function freshState() {
-  return { visited: {}, round: 0, cards: [0, 0, 0], pair: 0, matches: 0, turn: 'her', plan: null, yes: false };
+function isObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
-function loadState() {
-  let raw;
-  try {
-    raw = localStorage.getItem(STORE_KEY);
-  } catch (err) {
-    console.error('This browser will not keep progress between visits:', err);
-    return freshState();
-  }
-  if (raw === null) return freshState();
-  try {
-    return Object.assign(freshState(), JSON.parse(raw));
-  } catch (err) {
-    console.error('Saved progress was unreadable, starting fresh:', err);
-    return freshState();
-  }
-}
-
-const state = loadState();
-
-function save() {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
-  } catch (err) {
-    console.error('Could not save progress:', err);
-  }
-}
+const otherOf = (role) => (role === 'layth' ? 'yara' : 'layth');
+const nameOf = (role) => room.name(role);
 
 /* ================= Overlay ================= */
 
 const overlay = $('#overlay');
 const ovCard = $('#ov-card');
-let lastFocus = null;
+let overlayTag = null;
 let countdownTimer = 0;
 
 function openOverlay(...nodes) {
-  if (overlay.hidden) lastFocus = document.activeElement;
+  overlayTag = null;
   ovCard.replaceChildren(...nodes);
   overlay.hidden = false;
   const first = ovCard.querySelector('button, a');
-  if (first) first.focus();
+  if (first) first.focus({ preventScroll: true });
 }
 
 function closeOverlay() {
   clearTimeout(countdownTimer);
+  overlayTag = null;
   if (overlay.hidden) return;
   overlay.hidden = true;
   ovCard.replaceChildren();
-  if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
-  lastFocus = null;
 }
 
 ovCard.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-act]');
-  if (!btn) return;
-  const act = btn.dataset.act;
-  if (act === 'match') ttResult(true);
-  else if (act === 'miss') ttResult(false);
-  else if (act === 'close') closeOverlay();
+  const btn = e.target.closest('[data-act="close"]');
+  if (btn) closeOverlay();
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !overlay.hidden) closeOverlay();
 });
 
-/* ================= Routing ================= */
-
-const SCREENS = ['intro', 'hub', 'questions', 'thisthat', 'wheel', 'draw', 'finale'];
-const GAMES = ['questions', 'thisthat', 'wheel', 'draw'];
-let current = null;
-
-function route() {
-  const asked = location.hash.slice(1);
-  const next = SCREENS.includes(asked) ? asked : 'intro';
-  if (next === current) return;
-
-  if (current === 'draw') leaveDraw();
-  closeOverlay();
-
-  for (const id of SCREENS) $('#' + id).hidden = id !== next;
-  const screen = $('#' + next);
-  restartAnimation(screen, 'enter');
-
-  if (GAMES.includes(next) && !state.visited[next]) {
-    state.visited[next] = true;
-    save();
-  }
-
-  current = next;
-  ENTER[next]();
-  window.scrollTo(0, 0);
-
-  if (next !== 'intro') {
-    const heading = $$('h1[tabindex="-1"], h2[tabindex="-1"]', screen).find((el) => el.offsetParent !== null);
-    if (heading) heading.focus({ preventScroll: true });
-  }
-}
-
-/* ================= Intro ================= */
-
-const envelope = $('#envelope');
-const envStage = $('#env-stage');
-const letter = $('#letter');
-
-function enterIntro() {
-  envelope.classList.remove('open');
-  envStage.hidden = false;
-  letter.hidden = true;
-  letter.classList.remove('shown');
-}
-
-envelope.addEventListener('click', () => {
-  if (envelope.classList.contains('open')) return;
-  envelope.classList.add('open');
-  setTimeout(() => {
-    envStage.hidden = true;
-    letter.hidden = false;
-    requestAnimationFrame(() => requestAnimationFrame(() => letter.classList.add('shown')));
-    $('.letter-greeting').focus({ preventScroll: true });
-  }, reduceMotion.matches ? 60 : 1150);
-});
-
-/* ================= Hub and the heart constellation ================= */
-
-// Fourteen points on the classic parametric heart, starting at the top dip and going clockwise:
-// three per game played, the last two (and the closing line) only when she says yes.
-const HEART = Array.from({ length: 14 }, (_, k) => {
-  const t = (k * 2 * Math.PI) / 14;
-  return [
-    16 * Math.sin(t) ** 3,
-    -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)),
-  ];
-});
-let litShown = 0;
-
-function segmentLit(i, lit) {
-  return i === HEART.length - 1 ? lit === HEART.length : i + 1 < lit;
-}
-
-function renderHub() {
-  const played = GAMES.filter((g) => state.visited[g]).length;
-  const lit = played * 3 + (state.yes ? 2 : 0);
-
-  const svg = $('#constellation');
-  svg.replaceChildren();
-  svg.setAttribute('viewBox', '-20 -17 40 37');
-
-  if (state.yes) {
-    svg.append(svgEl('polygon', { class: 'c-fill', points: HEART.map((p) => p.join(',')).join(' ') }));
-  }
-
-  let freshCount = 0;
-  HEART.forEach((p, i) => {
-    const q = HEART[(i + 1) % HEART.length];
-    const on = segmentLit(i, lit);
-    const line = svgEl('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], class: on ? 'c-line on' : 'c-line' });
-    if (on && !segmentLit(i, litShown)) {
-      line.setAttribute('pathLength', '1');
-      line.classList.add('fresh');
-      line.style.animationDelay = `${0.25 + freshCount * 0.22}s`;
-      freshCount += 1;
-    }
-    svg.append(line);
-  });
-
-  HEART.forEach((p, i) => {
-    const on = i < lit;
-    if (on) svg.append(svgEl('circle', { cx: p[0], cy: p[1], r: 1.6, class: 'c-glow' }));
-    svg.append(svgEl('circle', { cx: p[0], cy: p[1], r: on ? 0.75 : 0.45, class: on ? 'c-star on' : 'c-star' }));
-  });
-
-  const nameL = svgEl('text', { x: -9.5, y: -14, class: 'c-name' });
-  nameL.textContent = ME;
-  const nameY = svgEl('text', { x: 9.5, y: -14, class: 'c-name' });
-  nameY.textContent = HER;
-  svg.append(nameL, nameY);
-
-  litShown = lit;
-
-  const progress = $('#hub-progress');
-  if (state.yes) progress.textContent = 'The heart is complete.';
-  else if (played === 0) progress.textContent = 'Every game we play lights up more of the sky.';
-  else if (played < GAMES.length) progress.textContent = `${played} of ${GAMES.length} games played. Keep going.`;
-  else progress.textContent = 'All four played. One question left.';
-  svg.setAttribute('aria-label', `${progress.textContent} A constellation that turns into a heart as we play.`);
-
-  for (const stop of $$('.stop')) {
-    const name = stop.dataset.stop;
-    const done = name === 'finale' ? state.yes : Boolean(state.visited[name]);
-    stop.classList.toggle('done', done);
-    $('.stop-done', stop).textContent = done ? (name === 'finale' ? 'Said yes' : 'Played') : '';
-  }
-}
-
-/* ================= Question cards ================= */
-
-const qCard = $('#qcard');
-const qInner = $('#qcard-inner');
-
-function renderCard(deal) {
-  if (!validIndex(state.round, ROUNDS.length)) state.round = 0;
-  if (!Array.isArray(state.cards) || state.cards.length !== ROUNDS.length) state.cards = [0, 0, 0];
-  const round = ROUNDS[state.round];
-  if (!validIndex(state.cards[state.round], round.questions.length)) state.cards[state.round] = 0;
-  const i = state.cards[state.round];
-
-  for (const btn of $$('.round')) btn.setAttribute('aria-pressed', String(Number(btn.dataset.round) === state.round));
-
-  // Turn the card face-down instantly so the next question is never seen mid-flip.
-  qInner.style.transition = 'none';
-  qCard.classList.remove('flipped');
-  void qInner.offsetWidth;
-  qInner.style.transition = '';
-
-  qCard.dataset.round = String(state.round);
-  $('#q-round').textContent = `${round.name} round`;
-  $('#q-text').textContent = round.questions[i];
-  $('#q-turn').textContent = `${i % 2 === 0 ? HER : ME} answers first`;
-  $('#q-count').textContent = `Card ${i + 1} of ${round.questions.length}`;
-  $('#q-prev').disabled = i === 0;
-
-  const isLast = i === round.questions.length - 1;
-  let nextLabel = 'Next card';
-  if (isLast) nextLabel = state.round < ROUNDS.length - 1 ? `Start the ${ROUNDS[state.round + 1].name.toLowerCase()} round` : 'Back to our night';
-  $('#q-next').textContent = nextLabel;
-
-  if (deal) restartAnimation(qCard, 'deal');
-}
-
-qCard.addEventListener('click', () => qCard.classList.toggle('flipped'));
-
-$('#q-next').addEventListener('click', () => {
-  const round = ROUNDS[state.round];
-  const i = state.cards[state.round];
-  if (i < round.questions.length - 1) {
-    state.cards[state.round] = i + 1;
-  } else if (state.round < ROUNDS.length - 1) {
-    state.round += 1;
-    state.cards[state.round] = 0;
-  } else {
-    location.hash = 'hub';
-    return;
-  }
-  save();
-  renderCard(true);
-});
-
-$('#q-prev').addEventListener('click', () => {
-  if (state.cards[state.round] === 0) return;
-  state.cards[state.round] -= 1;
-  save();
-  renderCard(true);
-});
-
-for (const btn of $$('.round')) {
-  btn.addEventListener('click', () => {
-    const r = Number(btn.dataset.round);
-    if (r === state.round) return;
-    state.round = r;
-    save();
-    renderCard(true);
-  });
-}
-
-/* ================= This or that ================= */
-
-const ttA = $('#tt-a');
-const ttB = $('#tt-b');
-const ttReveal = $('#tt-reveal');
-let ttPick = null;
-
-function matchesLabel(n) {
-  return n === 1 ? '1 match' : `${n} matches`;
-}
-
-function renderPair() {
-  if (!Number.isInteger(state.pair) || state.pair < 0) state.pair = 0;
-  const done = state.pair >= PAIRS.length;
-  $('#tt-game').hidden = done;
-  $('#tt-done').hidden = !done;
-
-  if (done) {
-    const m = state.matches;
-    let verdict = 'Opposites, then. More to learn about each other.';
-    if (m >= 11) verdict = 'Basically the same person.';
-    else if (m >= 7) verdict = 'A good mix of same and different.';
-    $('#tt-summary').textContent = `You matched on ${m} of ${PAIRS.length}. ${verdict}`;
-    return;
-  }
-
-  const [a, b] = PAIRS[state.pair];
-  ttA.textContent = a;
-  ttB.textContent = b;
-  ttPick = null;
-  ttA.setAttribute('aria-pressed', 'false');
-  ttB.setAttribute('aria-pressed', 'false');
-  ttReveal.disabled = true;
-  ttReveal.textContent = 'Pick one first';
-  $('#tt-count').textContent = `Pair ${state.pair + 1} of ${PAIRS.length}`;
-  $('#tt-matches').textContent = matchesLabel(state.matches);
-}
-
-[ttA, ttB].forEach((btn, idx) => {
-  btn.addEventListener('click', () => {
-    ttPick = idx;
-    ttA.setAttribute('aria-pressed', String(idx === 0));
-    ttB.setAttribute('aria-pressed', String(idx === 1));
-    ttReveal.disabled = false;
-    ttReveal.textContent = 'Reveal on 3';
-  });
-});
-
-function countdown(onDone) {
+/** 3-2-1 in the overlay, then onDone(). `tag` lets later code know what the overlay is showing. */
+function countdown(tag, onDone) {
   let n = 3;
   const num = h('p', { class: 'ov-count tick', 'aria-live': 'assertive' }, '3');
   openOverlay(num);
+  overlayTag = tag;
   const step = () => {
     n -= 1;
     if (n === 0) {
@@ -454,50 +174,568 @@ function countdown(onDone) {
   countdownTimer = setTimeout(step, 800);
 }
 
-ttReveal.addEventListener('click', () => {
-  if (ttPick === null) return;
-  const choice = PAIRS[state.pair][ttPick];
-  countdown(() => {
+/* ================= Heart bursts ================= */
+
+const heartsCanvas = $('#hearts');
+const hctx = heartsCanvas.getContext('2d');
+const HEART_COLORS = ['#f08fa8', '#c2415f', '#f5c46b', '#f6ecdf'];
+let hearts = [];
+let heartRaf = 0;
+let heartLast = 0;
+
+function drawHeart(ctx, size) {
+  ctx.beginPath();
+  ctx.moveTo(0, 0.35 * size);
+  ctx.bezierCurveTo(-0.6 * size, -0.05 * size, -0.35 * size, -0.62 * size, 0, -0.28 * size);
+  ctx.bezierCurveTo(0.35 * size, -0.62 * size, 0.6 * size, -0.05 * size, 0, 0.35 * size);
+  ctx.fill();
+}
+
+function burst(count) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (!heartRaf) {
+    heartsCanvas.width = Math.round(window.innerWidth * dpr);
+    heartsCanvas.height = Math.round(window.innerHeight * dpr);
+    hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const n = reduceMotion.matches ? Math.min(count, 14) : count;
+  for (let i = 0; i < n; i += 1) {
+    hearts.push({
+      x: window.innerWidth / 2 + (Math.random() - 0.5) * 90,
+      y: window.innerHeight * 0.62,
+      vx: (Math.random() - 0.5) * 7,
+      vy: -(4 + Math.random() * 7),
+      size: 12 + Math.random() * 20,
+      rot: (Math.random() - 0.5) * 0.8,
+      vr: (Math.random() - 0.5) * 0.05,
+      color: HEART_COLORS[i % HEART_COLORS.length],
+      life: 0,
+      max: 170 + Math.random() * 80,
+    });
+  }
+  if (!heartRaf) {
+    heartLast = performance.now();
+    heartRaf = requestAnimationFrame(heartTick);
+  }
+}
+
+function heartTick(now) {
+  const dt = Math.min(2.5, (now - heartLast) / 16.67);
+  heartLast = now;
+  hctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  hearts = hearts.filter((p) => p.life < p.max);
+  for (const p of hearts) {
+    p.life += dt;
+    p.vy += 0.1 * dt;
+    p.vx *= 0.985;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    const age = p.life / p.max;
+    hctx.save();
+    hctx.globalAlpha = age < 0.6 ? 1 : Math.max(0, 1 - (age - 0.6) / 0.4);
+    hctx.translate(p.x, p.y);
+    hctx.rotate(p.rot);
+    hctx.fillStyle = p.color;
+    drawHeart(hctx, p.size);
+    hctx.restore();
+  }
+  if (hearts.length) {
+    heartRaf = requestAnimationFrame(heartTick);
+  } else {
+    heartRaf = 0;
+    hctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  }
+}
+
+/* ================= Toast ================= */
+
+let toastEl = null;
+let toastTimer = 0;
+function toast(text) {
+  if (!toastEl) {
+    toastEl = h('p', { class: 'toast', role: 'status' });
+    document.body.append(toastEl);
+  }
+  toastEl.textContent = text;
+  restartAnimation(toastEl, 'show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+}
+
+/* ================= Screens and shared navigation ================= */
+
+const GAME_SCREENS = ['four', 'ttt', 'rps', 'dots', 'mind'];
+const PLAYABLE = ['questions', 'thisthat', 'wheel', 'draw', ...GAME_SCREENS];
+const SHARED_SCREENS = ['hub', ...PLAYABLE, 'finale'];
+const ALL_SCREENS = ['nokey', 'who', 'intro', ...SHARED_SCREENS];
+const GAMES = {};
+let current = null;
+
+function registerGame(id, hooks) {
+  if (!GAME_SCREENS.includes(id)) throw new Error(`Unknown game id: ${id}`);
+  GAMES[id] = hooks;
+  if (current === id && hooks.enter) hooks.enter();
+}
+
+window.OurNight = { room, h, svgEl, burst, openOverlay, closeOverlay, restartAnimation, registerGame };
+
+function started() {
+  return room.get('opened') === true && SHARED_SCREENS.includes(room.get('screen'));
+}
+
+function desiredScreen() {
+  if (room.fatal) return 'nokey';
+  if (!room.me) return 'who';
+  return started() ? room.get('screen') : 'intro';
+}
+
+function render() {
+  const next = desiredScreen();
+  if (location.hash.slice(1) !== next) history.replaceState(null, '', `#${next}`);
+  show(next);
+  updatePresence();
+  $('#love-btn').hidden = room.fatal !== null || !room.me || !started();
+}
+
+// A tap on any in-page link moves BOTH phones: the hash becomes the shared screen.
+function onHashChange() {
+  const asked = location.hash.slice(1);
+  if (started() && SHARED_SCREENS.includes(asked) && asked !== room.get('screen')) {
+    room.set('screen', asked);
+  }
+  render();
+}
+
+const ENTER = {
+  nokey: () => {
+    $('#nokey-text').textContent = room.fatal === 'denied'
+      ? "This link's key doesn't match our room. Open the exact link Layth sent you."
+      : 'This link is missing its key. Open the exact link Layth sent you.';
+  },
+  who: () => {},
+  intro: enterIntro,
+  hub: renderHub,
+  questions: () => renderCard(),
+  thisthat: renderTT,
+  wheel: enterWheel,
+  draw: enterDraw,
+  finale: () => {
+    finStepShown = null;
+    renderFinale();
+  },
+};
+const LEAVE = { draw: leaveDraw };
+
+function show(next) {
+  if (next === current) return;
+  if (current) {
+    if (LEAVE[current]) LEAVE[current]();
+    if (GAMES[current] && GAMES[current].leave) GAMES[current].leave();
+  }
+  closeOverlay();
+
+  for (const id of ALL_SCREENS) $(`#${id}`).hidden = id !== next;
+  const screen = $(`#${next}`);
+  restartAnimation(screen, 'enter');
+  current = next;
+
+  if (PLAYABLE.includes(next)) {
+    const visited = isObject(room.get('visited')) ? room.get('visited') : {};
+    if (!visited[next]) room.set('visited', { ...visited, [next]: true });
+  }
+
+  if (ENTER[next]) ENTER[next]();
+  else if (GAMES[next] && GAMES[next].enter) GAMES[next].enter();
+
+  window.scrollTo(0, 0);
+  if (next !== 'intro') {
+    const heading = $$('h1[tabindex="-1"], h2[tabindex="-1"]', screen).find((el) => el.offsetParent !== null);
+    if (heading) heading.focus({ preventScroll: true });
+  }
+}
+
+/* ================= Presence ================= */
+
+const presenceEl = $('#presence');
+
+function updatePresence() {
+  const other = room.me ? otherOf(room.me) : null;
+
+  // Waiting room on the envelope screen
+  for (const el of $$('.lobby-person')) el.classList.toggle('here', room.present.has(el.dataset.role));
+  const envelopeBtn = $('#envelope');
+  const hint = $('#env-hint');
+  if (!room.me || room.fatal) {
+    envelopeBtn.disabled = true;
+  } else if (!room.connected) {
+    envelopeBtn.disabled = true;
+    hint.textContent = 'Connecting…';
+  } else if (!room.bothHere()) {
+    envelopeBtn.disabled = true;
+    hint.textContent = `Waiting for ${nameOf(other)} to open the link…`;
+  } else {
+    envelopeBtn.disabled = false;
+    hint.textContent = "You're both here. Tap the envelope.";
+  }
+
+  // Small status pill once the night has started
+  if (room.fatal || !room.me || !started()) {
+    presenceEl.hidden = true;
+    return;
+  }
+  presenceEl.hidden = false;
+  presenceEl.classList.remove('ok', 'warn');
+  if (!room.connected) {
+    presenceEl.textContent = 'Reconnecting…';
+    presenceEl.classList.add('warn');
+  } else if (room.bothHere()) {
+    presenceEl.textContent = `${nameOf(other)} is here`;
+    presenceEl.classList.add('ok');
+  } else {
+    presenceEl.textContent = `Waiting for ${nameOf(other)}…`;
+    presenceEl.classList.add('warn');
+  }
+}
+
+/* ================= Who is this ================= */
+
+for (const btn of $$('.who-btn')) {
+  btn.addEventListener('click', () => {
+    room.chooseRole(btn.dataset.role);
+    room.connect();
+    render();
+  });
+}
+
+/* ================= Envelope and letter ================= */
+
+const envelope = $('#envelope');
+const envStage = $('#env-stage');
+const letter = $('#letter');
+let envelopeOpened = false;
+
+function showLetter(animated) {
+  envStage.hidden = true;
+  letter.hidden = false;
+  if (animated) {
+    requestAnimationFrame(() => requestAnimationFrame(() => letter.classList.add('shown')));
+  } else {
+    letter.classList.add('shown');
+  }
+  $('.letter-greeting').focus({ preventScroll: true });
+}
+
+function openEnvelope() {
+  if (envelopeOpened) return;
+  envelopeOpened = true;
+  envelope.classList.add('open');
+  setTimeout(() => showLetter(true), reduceMotion.matches ? 60 : 1150);
+}
+
+function enterIntro() {
+  if (room.get('opened') === true) {
+    envelopeOpened = true;
+    showLetter(false);
+  } else {
+    envelopeOpened = false;
+    envelope.classList.remove('open');
+    envStage.hidden = false;
+    letter.hidden = true;
+    letter.classList.remove('shown');
+  }
+}
+
+envelope.addEventListener('click', () => {
+  if (!room.bothHere()) return;
+  room.set('opened', true);
+});
+
+$('#letter-start').addEventListener('click', () => {
+  room.set('screen', 'hub');
+});
+
+/* ================= Hub and the heart constellation ================= */
+
+// Fourteen points on the classic parametric heart, starting at the top dip and going clockwise:
+// games light up to twelve of them, her yes lights the last two and closes the heart.
+const HEART = Array.from({ length: 14 }, (_, k) => {
+  const t = (k * 2 * Math.PI) / 14;
+  return [
+    16 * Math.sin(t) ** 3,
+    -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)),
+  ];
+});
+let litShown = 0;
+
+function segmentLit(i, lit) {
+  return i === HEART.length - 1 ? lit === HEART.length : i + 1 < lit;
+}
+
+function saidYes() {
+  const fin = room.get('fin');
+  return isObject(fin) && fin.step === 'yes';
+}
+
+function renderHub() {
+  const visited = isObject(room.get('visited')) ? room.get('visited') : {};
+  const played = PLAYABLE.filter((g) => visited[g]).length;
+  const lit = Math.min(12, Math.round((played * 12) / PLAYABLE.length)) + (saidYes() ? 2 : 0);
+
+  const svg = $('#constellation');
+  svg.replaceChildren();
+  svg.setAttribute('viewBox', '-20 -17 40 37');
+
+  if (saidYes()) {
+    svg.append(svgEl('polygon', { class: 'c-fill', points: HEART.map((p) => p.join(',')).join(' ') }));
+  }
+
+  let freshCount = 0;
+  HEART.forEach((p, i) => {
+    const q = HEART[(i + 1) % HEART.length];
+    const on = segmentLit(i, lit);
+    const line = svgEl('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], class: on ? 'c-line on' : 'c-line' });
+    if (on && !segmentLit(i, litShown)) {
+      line.setAttribute('pathLength', '1');
+      line.classList.add('fresh');
+      line.style.animationDelay = `${0.25 + freshCount * 0.18}s`;
+      freshCount += 1;
+    }
+    svg.append(line);
+  });
+
+  HEART.forEach((p, i) => {
+    const on = i < lit;
+    if (on) svg.append(svgEl('circle', { cx: p[0], cy: p[1], r: 1.6, class: 'c-glow' }));
+    svg.append(svgEl('circle', { cx: p[0], cy: p[1], r: on ? 0.75 : 0.45, class: on ? 'c-star on' : 'c-star' }));
+  });
+
+  const nameL = svgEl('text', { x: -9.5, y: -14, class: 'c-name' });
+  nameL.textContent = 'Layth';
+  const nameY = svgEl('text', { x: 9.5, y: -14, class: 'c-name' });
+  nameY.textContent = 'Yara';
+  svg.append(nameL, nameY);
+  litShown = lit;
+
+  const progress = $('#hub-progress');
+  if (saidYes()) progress.textContent = 'The heart is complete.';
+  else if (played === 0) progress.textContent = 'Every game we play lights up more of the sky.';
+  else if (played < PLAYABLE.length) progress.textContent = `${played} of ${PLAYABLE.length} played. Keep going.`;
+  else progress.textContent = 'Everything played. One question left.';
+  svg.setAttribute('aria-label', `${progress.textContent} A constellation that turns into a heart as we play.`);
+
+  for (const stop of $$('.stop')) {
+    const name = stop.dataset.stop;
+    const done = name === 'finale' ? saidYes() : Boolean(visited[name]);
+    stop.classList.toggle('done', done);
+    $('.stop-done', stop).textContent = done ? (name === 'finale' ? 'Said yes' : 'Played') : '';
+  }
+}
+
+/* ================= Question cards (shared deck) ================= */
+
+const qCard = $('#qcard');
+const qInner = $('#qcard-inner');
+let qShownId = null;
+
+function qState() {
+  const q = room.get('q');
+  const round = isObject(q) && validIndex(q.round, ROUNDS.length) ? q.round : 0;
+  const cards = isObject(q) && Array.isArray(q.cards) && q.cards.length === ROUNDS.length
+    ? q.cards.map((c, r) => (validIndex(c, ROUNDS[r].questions.length) ? c : 0))
+    : [0, 0, 0];
+  return { round, cards, flipped: isObject(q) && q.flipped === true };
+}
+
+function renderCard() {
+  const q = qState();
+  const round = ROUNDS[q.round];
+  const i = q.cards[q.round];
+  const id = `${q.round}:${i}`;
+
+  if (id !== qShownId) {
+    // Turn the card face-down instantly so the next question is never seen mid-flip.
+    qInner.style.transition = 'none';
+    qCard.classList.remove('flipped');
+    void qInner.offsetWidth;
+    qInner.style.transition = '';
+    qCard.dataset.round = String(q.round);
+    $('#q-round').textContent = `${round.name} round`;
+    $('#q-text').textContent = round.questions[i];
+    $('#q-turn').textContent = `${i % 2 === 0 ? 'Yara' : 'Layth'} answers first`;
+    $('#q-count').textContent = `Card ${i + 1} of ${round.questions.length}`;
+    if (qShownId !== null && current === 'questions') restartAnimation(qCard, 'deal');
+    qShownId = id;
+  }
+  qCard.classList.toggle('flipped', q.flipped);
+
+  for (const btn of $$('.round')) btn.setAttribute('aria-pressed', String(Number(btn.dataset.round) === q.round));
+  $('#q-prev').disabled = i === 0;
+  const isLast = i === round.questions.length - 1;
+  let nextLabel = 'Next card';
+  if (isLast) nextLabel = q.round < ROUNDS.length - 1 ? `Start the ${ROUNDS[q.round + 1].name.toLowerCase()} round` : 'Back to our night';
+  $('#q-next').textContent = nextLabel;
+}
+
+qCard.addEventListener('click', () => {
+  const q = qState();
+  room.set('q', { ...q, flipped: !q.flipped });
+});
+
+$('#q-next').addEventListener('click', () => {
+  const q = qState();
+  const i = q.cards[q.round];
+  const cards = [...q.cards];
+  let round = q.round;
+  if (i < ROUNDS[round].questions.length - 1) {
+    cards[round] = i + 1;
+  } else if (round < ROUNDS.length - 1) {
+    round += 1;
+    cards[round] = 0;
+  } else {
+    location.hash = 'hub';
+    return;
+  }
+  room.set('q', { round, cards, flipped: false });
+});
+
+$('#q-prev').addEventListener('click', () => {
+  const q = qState();
+  if (q.cards[q.round] === 0) return;
+  const cards = [...q.cards];
+  cards[q.round] -= 1;
+  room.set('q', { round: q.round, cards, flipped: false });
+});
+
+for (const btn of $$('.round')) {
+  btn.addEventListener('click', () => {
+    const q = qState();
+    const r = Number(btn.dataset.round);
+    if (r === q.round) return;
+    room.set('q', { round: r, cards: q.cards, flipped: false });
+  });
+}
+
+room.watch('q', renderCard);
+
+/* ================= This or that (secret picks, shared reveal) ================= */
+
+const ttA = $('#tt-a');
+const ttB = $('#tt-b');
+let ttRevealed = null;
+
+function ttState() {
+  const tt = room.get('tt');
+  return {
+    i: isObject(tt) && Number.isInteger(tt.i) && tt.i >= 0 ? tt.i : 0,
+    matches: isObject(tt) && Number.isInteger(tt.matches) ? tt.matches : 0,
+    game: isObject(tt) && Number.isInteger(tt.game) ? tt.game : 0,
+  };
+}
+
+function ttPickOf(role, tt) {
+  const p = room.get(`tt.${role}`);
+  return isObject(p) && p.i === tt.i && p.game === tt.game && (p.pick === 0 || p.pick === 1) ? p.pick : null;
+}
+
+function matchesLabel(n) {
+  return n === 1 ? '1 match' : `${n} matches`;
+}
+
+function renderTT() {
+  const tt = ttState();
+  const done = tt.i >= PAIRS.length;
+  $('#tt-game').hidden = done;
+  $('#tt-done').hidden = !done;
+  if (done) {
+    const m = tt.matches;
+    let verdict = 'Opposites, then. More to learn about each other.';
+    if (m >= 11) verdict = 'Basically the same person.';
+    else if (m >= 7) verdict = 'A good mix of same and different.';
+    $('#tt-summary').textContent = `You matched on ${m} of ${PAIRS.length}. ${verdict}`;
+    return;
+  }
+
+  const [a, b] = PAIRS[tt.i];
+  ttA.textContent = a;
+  ttB.textContent = b;
+  const mine = ttPickOf(room.me, tt);
+  const theirs = ttPickOf(room.other, tt);
+  ttA.setAttribute('aria-pressed', String(mine === 0));
+  ttB.setAttribute('aria-pressed', String(mine === 1));
+  $('#tt-count').textContent = `Pair ${tt.i + 1} of ${PAIRS.length}`;
+  $('#tt-matches').textContent = matchesLabel(tt.matches);
+
+  const other = nameOf(room.other);
+  let status;
+  if (mine === null && theirs === null) status = `Pick one. ${other} can't see it until you've both picked.`;
+  else if (mine === null) status = `${other} has picked. Your turn.`;
+  else if (theirs === null) status = `Waiting for ${other} to pick… You can still change yours.`;
+  else status = 'Both picked!';
+  $('#tt-status').textContent = status;
+
+  const revealId = `${tt.game}:${tt.i}`;
+  if (mine !== null && theirs !== null && ttRevealed !== revealId && current === 'thisthat') {
+    ttRevealed = revealId;
+    revealTT(tt, { [room.me]: mine, [room.other]: theirs });
+  } else if (overlayTag && overlayTag.startsWith('tt:') && overlayTag !== `tt:${revealId}`) {
+    closeOverlay();
+  }
+}
+
+function revealTT(tt, picks) {
+  const [a, b] = PAIRS[tt.i];
+  const word = (role) => (picks[role] === 0 ? a : b);
+  const matched = picks.layth === picks.yara;
+  countdown(`tt:${tt.game}:${tt.i}`, () => {
     openOverlay(
-      h('p', { class: 'ov-small' }, 'You picked'),
-      h('p', { class: 'ov-big' }, choice),
-      h('p', { class: 'ov-text' }, 'Hold your screen up to the camera.'),
-      h('div', { class: 'ov-actions' },
-        h('button', { class: 'btn btn-gold', type: 'button', 'data-act': 'match' }, 'We matched'),
-        h('button', { class: 'btn btn-ghost', type: 'button', 'data-act': 'miss' }, "We didn't"),
+      h('div', { class: 'reveal-pair' },
+        h('div', { class: 'reveal-side side-layth' }, h('span', { class: 'reveal-name' }, 'Layth'), h('span', { class: 'reveal-word' }, word('layth'))),
+        h('div', { class: 'reveal-side side-yara' }, h('span', { class: 'reveal-name' }, 'Yara'), h('span', { class: 'reveal-word' }, word('yara'))),
       ),
+      h('p', { class: 'ov-big reveal-verdict' }, matched ? 'Match!' : 'Opposites'),
+      h('div', { class: 'ov-actions' }, h('button', { class: 'btn btn-gold', type: 'button', id: 'tt-next' }, 'Next pair')),
     );
+    overlayTag = `tt:${tt.game}:${tt.i}`;
+    if (matched) burst(46);
+    $('#tt-next').addEventListener('click', () => {
+      const now = ttState();
+      if (now.i !== tt.i || now.game !== tt.game) {
+        closeOverlay();
+        return;
+      }
+      room.set('tt', { i: tt.i + 1, matches: tt.matches + (matched ? 1 : 0), game: tt.game });
+    });
+  });
+}
+
+[ttA, ttB].forEach((btn, idx) => {
+  btn.addEventListener('click', () => {
+    const tt = ttState();
+    if (tt.i >= PAIRS.length) return;
+    if (ttPickOf(room.me, tt) !== null && ttPickOf(room.other, tt) !== null) return;
+    room.set(`tt.${room.me}`, { i: tt.i, game: tt.game, pick: idx });
   });
 });
 
-function ttResult(matched) {
-  if (matched) {
-    state.matches += 1;
-    burst(46);
-  }
-  state.pair += 1;
-  save();
-  closeOverlay();
-  renderPair();
-}
-
 $('#tt-again').addEventListener('click', () => {
-  state.pair = 0;
-  state.matches = 0;
-  save();
-  renderPair();
+  const tt = ttState();
+  room.set('tt', { i: 0, matches: 0, game: tt.game + 1 });
 });
 
-/* ================= Spin the wheel ================= */
+room.watch('tt', () => { if (current === 'thisthat') renderTT(); });
+room.watch('tt.layth', () => { if (current === 'thisthat') renderTT(); });
+room.watch('tt.yara', () => { if (current === 'thisthat') renderTT(); });
+
+/* ================= Spin the wheel (both wheels turn together) ================= */
 
 const disc = $('#wheel-disc');
 const wheelSvg = $('#wheel-svg');
 const spinBtn = $('#wheel-spin');
 const SLICE_FILL = ['#c2415f', '#f5c46b', '#4a3278', '#f08fa8'];
 const SLICE_INK = ['#fbe9ee', '#2a1745', '#f6ecdf', '#2a1745'];
-let wheelRot = 0;
+let wheelSeen = -1;
 let spinning = false;
-let dareShown = false;
 
 function buildWheel() {
   const n = DARES.length;
@@ -517,65 +755,93 @@ function buildWheel() {
   wheelSvg.append(svgEl('circle', { r: 97, fill: 'none', stroke: '#f6ecdf', 'stroke-width': 2, opacity: 0.5 }));
 }
 
-function nameFor(who) {
-  return who === 'me' ? ME : HER;
+function wheelState() {
+  const w = room.get('wheel');
+  if (!isObject(w) || !Number.isInteger(w.n) || typeof w.rot !== 'number' || !validIndex(w.idx, DARES.length)) return null;
+  return w;
 }
 
-function renderTurns() {
-  if (state.turn !== 'me' && state.turn !== 'her') state.turn = 'her';
-  for (const btn of $$('.turn')) btn.setAttribute('aria-pressed', String(btn.dataset.who === state.turn));
+function wheelNext() {
+  const next = room.get('wheel.next');
+  return next === 'layth' || next === 'yara' ? next : 'yara';
+}
+
+function showDare(w) {
+  if (!w) {
+    $('#dare-who').textContent = `${nameOf(wheelNext())} goes first`;
+    $('#dare-text').textContent = 'Spin to find out what happens.';
+    return;
+  }
+  $('#dare-who').textContent = w.who === room.me ? 'Your turn' : `${nameOf(w.who)}'s turn`;
+  $('#dare-text').textContent = DARES[w.idx].text(nameOf(otherOf(w.who)));
+}
+
+function renderTurnsLine() {
+  const next = wheelNext();
+  $('#turns-line').textContent = next === room.me ? 'Up next: you' : `Up next: ${nameOf(next)}`;
+}
+
+function setDisc(rot, animate) {
+  if (!animate) {
+    disc.style.transition = 'none';
+    disc.style.transform = `rotate(${rot}deg)`;
+    void disc.offsetWidth;
+    disc.style.transition = '';
+    return;
+  }
+  disc.style.transform = `rotate(${rot}deg)`;
 }
 
 function enterWheel() {
-  renderTurns();
-  if (!dareShown) {
-    $('#dare-who').textContent = `${nameFor(state.turn)} goes first`;
-    $('#dare-text').textContent = 'Spin to find out what you have to do.';
+  const w = wheelState();
+  spinning = false;
+  spinBtn.disabled = false;
+  setDisc(w ? w.rot : 0, false);
+  wheelSeen = w ? w.n : 0;
+  showDare(w);
+  renderTurnsLine();
+}
+
+room.watch('wheel', () => {
+  const w = wheelState();
+  if (current !== 'wheel') return;
+  if (!w) {
+    enterWheel();
+    return;
   }
-}
-
-for (const btn of $$('.turn')) {
-  btn.addEventListener('click', () => {
-    if (spinning) return;
-    state.turn = btn.dataset.who;
-    save();
-    renderTurns();
-  });
-}
-
-spinBtn.addEventListener('click', () => {
-  if (spinning) return;
+  if (w.n <= wheelSeen) return;
+  wheelSeen = w.n;
   spinning = true;
   spinBtn.disabled = true;
-  $('#dare-who').textContent = `${nameFor(state.turn)}'s turn`;
+  $('#dare-who').textContent = w.who === room.me ? 'Your turn' : `${nameOf(w.who)}'s turn`;
   $('#dare-text').textContent = 'Spinning…';
-  wheelRot += 360 * 5 + Math.random() * 360;
-  disc.style.transform = `rotate(${wheelRot}deg)`;
+  setDisc(w.rot, true);
 });
+room.watch('wheel.next', () => { if (current === 'wheel') renderTurnsLine(); });
 
 disc.addEventListener('transitionend', (e) => {
   if (e.propertyName !== 'transform' || !spinning) return;
   spinning = false;
   spinBtn.disabled = false;
-
-  const step = 360 / DARES.length;
-  // The pointer sits at the top; find which slice the clockwise rotation brought under it.
-  const underPointer = (360 - (wheelRot % 360)) % 360;
-  const idx = Math.floor(underPointer / step) % DARES.length;
-
-  const who = state.turn;
-  const other = who === 'me' ? HER : ME;
-  $('#dare-who').textContent = `${nameFor(who)}'s turn`;
-  $('#dare-text').textContent = DARES[idx].text(other);
+  showDare(wheelState());
   restartAnimation($('#dare'), 'pop');
-  dareShown = true;
-
-  state.turn = who === 'me' ? 'her' : 'me';
-  save();
-  renderTurns();
 });
 
-/* ================= Draw each other ================= */
+spinBtn.addEventListener('click', () => {
+  if (spinning) return;
+  const w = wheelState();
+  const base = w ? w.rot : 0;
+  const rot = base + 360 * 5 + Math.random() * 360;
+  const step = 360 / DARES.length;
+  // The pointer sits at the top; find which slice the clockwise rotation brings under it.
+  const underPointer = (360 - (rot % 360)) % 360;
+  const idx = Math.floor(underPointer / step) % DARES.length;
+  const who = wheelNext();
+  room.set('wheel', { n: (w ? w.n : 0) + 1, rot, idx, who });
+  room.set('wheel.next', otherOf(who));
+});
+
+/* ================= Draw each other (shared timer, side-by-side reveal) ================= */
 
 const pad = $('#pad');
 const padWrap = $('#pad-wrap');
@@ -592,6 +858,8 @@ let drawing = false;
 let lastPt = null;
 let timerId = 0;
 let timeLeft = DRAW_SECONDS;
+let drawSeen = null;
+let drawRevealed = null;
 
 function sizePad() {
   const w = Math.round(padWrap.clientWidth);
@@ -607,7 +875,6 @@ function sizePad() {
     snapshot.height = pad.height;
     snapshot.getContext('2d').drawImage(pad, 0, 0);
   }
-
   pad.width = Math.round(w * dpr);
   pad.height = Math.round(ht * dpr);
   pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -621,6 +888,11 @@ function sizePad() {
 }
 
 new ResizeObserver(sizePad).observe(padWrap);
+
+function clearPad() {
+  pctx.fillStyle = PAPER;
+  pctx.fillRect(0, 0, padW, padH);
+}
 
 function padPoint(e) {
   const r = pad.getBoundingClientRect();
@@ -675,42 +947,101 @@ for (const btn of $$('.size')) {
   });
 }
 
-$('#draw-clear').addEventListener('click', () => {
-  pctx.fillStyle = PAPER;
-  pctx.fillRect(0, 0, padW, padH);
-});
+$('#draw-clear').addEventListener('click', clearPad);
 
 function formatTime(s) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function resetTimer() {
+function stopTimer() {
   clearInterval(timerId);
   timerId = 0;
   timeLeft = DRAW_SECONDS;
   padTimer.textContent = formatTime(timeLeft);
   padTimer.classList.remove('urgent');
+  drawStart.disabled = false;
   drawStart.textContent = 'Start timer';
 }
 
-drawStart.addEventListener('click', () => {
-  resetTimer();
-  drawStart.textContent = 'Restart timer';
+function drawRound() {
+  const d = room.get('draw');
+  return isObject(d) && Number.isInteger(d.round) ? d.round : 0;
+}
+
+/** The drawing as a small JPEG, so it fits comfortably in one message. */
+function exportDrawing() {
+  const scale = Math.min(1, 360 / padW);
+  const out = document.createElement('canvas');
+  out.width = Math.round(padW * scale);
+  out.height = Math.round(padH * scale);
+  out.getContext('2d').drawImage(pad, 0, 0, out.width, out.height);
+  return out.toDataURL('image/jpeg', 0.72);
+}
+
+function startLocalTimer(round) {
+  stopTimer();
+  clearPad();
+  drawStart.disabled = true;
+  drawStart.textContent = 'Drawing…';
   timerId = setInterval(() => {
     timeLeft -= 1;
     padTimer.textContent = formatTime(timeLeft);
     padTimer.classList.toggle('urgent', timeLeft <= 10);
     if (timeLeft <= 0) {
-      resetTimer();
+      stopTimer();
       padTimer.textContent = '0:00';
-      openOverlay(
-        h('p', { class: 'ov-big' }, 'Pens down'),
-        h('p', { class: 'ov-text' }, 'Hold your drawing up to the camera. Who drew who better?'),
-        h('div', { class: 'ov-actions' }, h('button', { class: 'btn btn-gold', type: 'button', 'data-act': 'close' }, 'Show the drawing')),
-      );
+      room.set(`draw.${room.me}`, { round, img: exportDrawing() });
+      if (drawRevealed !== round) {
+        openOverlay(
+          h('p', { class: 'ov-big' }, 'Pens down'),
+          h('p', { class: 'ov-text' }, `Waiting for ${nameOf(room.other)}'s drawing…`),
+        );
+        overlayTag = `draw-wait:${round}`;
+      }
+      maybeRevealDrawings();
     }
   }, 1000);
+}
+
+function drawingOf(role, round) {
+  const d = room.get(`draw.${role}`);
+  return isObject(d) && d.round === round && typeof d.img === 'string' && d.img.startsWith('data:image/') ? d.img : null;
+}
+
+function maybeRevealDrawings() {
+  const round = drawRound();
+  if (current !== 'draw' || round === 0 || drawRevealed === round) return;
+  const mineImg = drawingOf('layth', round);
+  const herImg = drawingOf('yara', round);
+  if (!mineImg || !herImg) return;
+  drawRevealed = round;
+  openOverlay(
+    h('p', { class: 'ov-small' }, 'The big reveal'),
+    h('div', { class: 'reveal-drawings' },
+      h('figure', {}, h('img', { src: mineImg, alt: "Layth's drawing of Yara" }), h('figcaption', {}, 'Layth drew Yara')),
+      h('figure', {}, h('img', { src: herImg, alt: "Yara's drawing of Layth" }), h('figcaption', {}, 'Yara drew Layth')),
+    ),
+    h('p', { class: 'ov-text' }, 'Who nailed it?'),
+    h('div', { class: 'ov-actions' }, h('button', { class: 'btn btn-gold', type: 'button', 'data-act': 'close' }, 'Back to drawing')),
+  );
+  overlayTag = `draw-reveal:${round}`;
+  burst(40);
+}
+
+$('#draw-start').addEventListener('click', () => {
+  room.set('draw', { round: drawRound() + 1 });
 });
+
+room.watch('draw', () => {
+  if (current !== 'draw') return;
+  const round = drawRound();
+  if (round > 0 && round !== drawSeen) {
+    drawSeen = round;
+    startLocalTimer(round);
+  }
+});
+room.watch('draw.layth', maybeRevealDrawings);
+room.watch('draw.yara', maybeRevealDrawings);
 
 $('#draw-save').addEventListener('click', () => {
   pad.toBlob((blob) => {
@@ -728,112 +1059,170 @@ $('#draw-save').addEventListener('click', () => {
 });
 
 function enterDraw() {
+  const target = nameOf(room.other);
+  $('#draw-title').textContent = `Draw ${target}`;
+  $('#draw-lede').textContent = `Draw ${target} from the call. Either of you starts the 60 seconds; when time's up, both drawings appear side by side.`;
+  drawSeen = drawRound();
   requestAnimationFrame(sizePad);
 }
 
 function leaveDraw() {
-  resetTimer();
+  stopTimer();
 }
 
-/* ================= The last question ================= */
+/* ================= The last question (Yara answers, Layth watches) ================= */
 
 const plansEl = $('#plans');
 const finNext = $('#fin-next');
 const ynZone = $('#yn-zone');
 const yesBtn = $('#btn-yes');
 const noBtn = $('#btn-no');
-let noTries = 0;
 let lastDodgeAt = 0;
+let finCelebrated = false;
+let finStepShown = null;
+// The tap on "That one" can land on Yes or No once the next view appears under the same finger.
+let askArmedAt = 0;
+const ASK_ARM_MS = 600;
 
-function chosenPlan() {
-  return validIndex(state.plan, PLANS.length) ? PLANS[state.plan] : null;
+const isAsker = () => room.me === 'yara';
+
+function finState() {
+  const f = room.get('fin');
+  const step = isObject(f) && ['pick', 'ask', 'yes'].includes(f.step) ? f.step : 'pick';
+  const plan = isObject(f) && validIndex(f.plan, PLANS.length) ? f.plan : null;
+  return { step, plan };
 }
 
-function renderPlans() {
+function planLabel(plan) {
+  return plan === null ? '' : `${PLANS[plan].icon} ${PLANS[plan].text}`;
+}
+
+function renderPlans(fin) {
   plansEl.replaceChildren(
     ...PLANS.map((p, i) => {
-      const btn = h('button', { class: 'plan', type: 'button', role: 'radio', 'aria-checked': String(state.plan === i) },
+      const btn = h('button', { class: 'plan', type: 'button', role: 'radio', 'aria-checked': String(fin.plan === i) },
         h('span', { class: 'plan-icon', 'aria-hidden': 'true' }, p.icon),
         h('span', {}, p.text),
       );
-      btn.addEventListener('click', () => {
-        state.plan = i;
-        save();
-        for (const b of $$('.plan', plansEl)) b.setAttribute('aria-checked', String(b === btn));
-        finNext.disabled = false;
-        finNext.textContent = 'That one';
-      });
+      if (isAsker()) {
+        btn.addEventListener('click', () => room.set('fin', { ...finState(), plan: i }));
+      } else {
+        btn.disabled = true;
+      }
       return btn;
     }),
   );
-  const has = chosenPlan() !== null;
-  finNext.disabled = !has;
-  finNext.textContent = has ? 'That one' : 'Pick one first';
-}
-
-function resetNo() {
-  noTries = 0;
-  noBtn.textContent = NO_LINES[0];
-  noBtn.style.left = '';
-  noBtn.style.top = '';
-  noBtn.style.right = '';
-  yesBtn.style.setProperty('--grow', '1');
-}
-
-function showFinaleStep(step) {
-  $('#fin-pick').hidden = step !== 'pick';
-  $('#fin-ask').hidden = step !== 'ask';
-  $('#fin-yes').hidden = step !== 'yes';
-
-  const plan = chosenPlan();
-  if (step === 'pick') renderPlans();
-  if (step === 'ask') {
-    resetNo();
-    $('#fin-plan').textContent = plan ? `${plan.icon} ${plan.text}` : '';
+  if (isAsker()) {
+    $('#fin-pick-title').textContent = 'The last question';
+    $('#fin-pick-lede').textContent = 'First, an easy one. If we planned our next date, a real one, which would you pick?';
+    finNext.hidden = false;
+    finNext.disabled = fin.plan === null;
+    finNext.textContent = fin.plan === null ? 'Pick one first' : 'That one';
+  } else {
+    $('#fin-pick-title').textContent = 'Her last question';
+    $('#fin-pick-lede').textContent = fin.plan === null
+      ? 'Yara is choosing your next date. Watch her pick.'
+      : `Yara is leaning towards: ${PLANS[fin.plan].text}.`;
+    finNext.hidden = true;
   }
-  if (step === 'yes') {
-    $('#fin-plan-2').textContent = plan ? `${plan.icon} ${plan.text}` : '';
-    const message = plan ? `It's a date ✨ Next time: ${plan.text}` : "It's a date ✨";
-    $('#fin-share').href = `https://wa.me/?text=${encodeURIComponent(message)}`;
-  }
-
-  const heading = $(`#fin-${step} h2`);
-  if (heading) heading.focus({ preventScroll: true });
 }
 
-function enterFinale() {
-  showFinaleStep(state.yes ? 'yes' : 'pick');
+function placeNo() {
+  const n = room.get('fin.no');
+  const tries = isObject(n) && Number.isInteger(n.tries) ? n.tries : 0;
+  noBtn.textContent = NO_LINES[Math.min(tries, NO_LINES.length - 1)];
+  yesBtn.style.setProperty('--grow', String(1 + Math.min(tries, 6) * 0.1));
+  if (!isObject(n) || typeof n.fx !== 'number' || typeof n.fy !== 'number') {
+    noBtn.style.left = '';
+    noBtn.style.top = '';
+    noBtn.style.right = '';
+    return;
+  }
+  // Positions travel as fractions so they land in the same spot on two different screen sizes.
+  const zone = ynZone.getBoundingClientRect();
+  const nb = noBtn.getBoundingClientRect();
+  noBtn.style.right = 'auto';
+  noBtn.style.left = `${n.fx * Math.max(0, zone.width - nb.width)}px`;
+  noBtn.style.top = `${n.fy * Math.max(0, zone.height - nb.height)}px`;
+}
+
+function renderFinale() {
+  if (current !== 'finale') return;
+  const fin = finState();
+  $('#fin-pick').hidden = fin.step !== 'pick';
+  $('#fin-ask').hidden = fin.step !== 'ask';
+  $('#fin-yes').hidden = fin.step !== 'yes';
+  ynZone.classList.toggle('spectator', !isAsker());
+  $('#fin-watch').hidden = isAsker();
+  $('#fin-change').hidden = !isAsker();
+
+  if (fin.step === 'pick') renderPlans(fin);
+  if (fin.step === 'ask') {
+    if (finStepShown !== 'ask') askArmedAt = performance.now() + ASK_ARM_MS;
+    $('#fin-plan').textContent = planLabel(fin.plan);
+    placeNo();
+  }
+  finStepShown = fin.step;
+  if (fin.step === 'yes') {
+    $('#fin-plan-2').textContent = planLabel(fin.plan);
+    if (isAsker()) {
+      $('#fin-yes-title').textContent = "It's a date.";
+      $('#fin-yes-note').textContent = "I'll take care of the rest. Thank you for tonight.";
+      const message = fin.plan !== null ? `It's a date ✨ Next time: ${PLANS[fin.plan].text}` : "It's a date ✨";
+      $('#fin-share').href = `https://wa.me/?text=${encodeURIComponent(message)}`;
+      $('#fin-share').hidden = false;
+    } else {
+      $('#fin-yes-title').textContent = 'She said yes.';
+      $('#fin-yes-note').textContent = 'Now go and plan it.';
+      $('#fin-share').hidden = true;
+    }
+    if (!finCelebrated) {
+      finCelebrated = true;
+      burst(150);
+    }
+  } else {
+    finCelebrated = false;
+  }
 }
 
 finNext.addEventListener('click', () => {
-  if (chosenPlan() === null) return;
-  showFinaleStep('ask');
+  const fin = finState();
+  if (!isAsker() || fin.plan === null) return;
+  room.set('fin.no', null);
+  room.set('fin', { step: 'ask', plan: fin.plan });
 });
 
-$('#fin-change').addEventListener('click', () => showFinaleStep('pick'));
+$('#fin-change').addEventListener('click', () => {
+  if (!isAsker()) return;
+  room.set('fin', { ...finState(), step: 'pick' });
+});
 
 function dodge(e) {
   e.preventDefault();
+  if (!isAsker() || performance.now() < askArmedAt) return;
   lastDodgeAt = performance.now();
-  noTries += 1;
-  noBtn.textContent = NO_LINES[Math.min(noTries, NO_LINES.length - 1)];
-  yesBtn.style.setProperty('--grow', String(1 + Math.min(noTries, 6) * 0.1));
+  const prev = room.get('fin.no');
+  const tries = (isObject(prev) && Number.isInteger(prev.tries) ? prev.tries : 0) + 1;
+  noBtn.textContent = NO_LINES[Math.min(tries, NO_LINES.length - 1)];
 
-  const zone = ynZone.getBoundingClientRect();
-  const nb = noBtn.getBoundingClientRect();
-  const yb = yesBtn.getBoundingClientRect();
-  const maxX = Math.max(0, zone.width - nb.width);
-  const maxY = Math.max(0, zone.height - nb.height);
-  const gap = 14;
-  const clearOfYes = (x, y) => {
-    const left = zone.left + x;
-    const top = zone.top + y;
-    return left > yb.right + gap || left + nb.width < yb.left - gap || top > yb.bottom + gap || top + nb.height < yb.top - gap;
-  };
-  const farFromHere = (x, y) => Math.hypot(zone.left + x - nb.left, zone.top + y - nb.top) > 80;
+  // Layout boxes (offset*), not on-screen rects: Yes may still be mid-grow and No mid-slide, so
+  // measure Yes at the size it is about to grow to, in the zone's own coordinates.
+  const nbW = noBtn.offsetWidth;
+  const nbH = noBtn.offsetHeight;
+  const maxX = Math.max(0, ynZone.clientWidth - nbW);
+  const maxY = Math.max(0, ynZone.clientHeight - nbH);
+  const grow = 1 + Math.min(tries, 6) * 0.1;
+  const yesCx = yesBtn.offsetLeft + yesBtn.offsetWidth / 2;
+  const yesCy = yesBtn.offsetTop + yesBtn.offsetHeight / 2;
+  const halfW = (yesBtn.offsetWidth * grow) / 2 + 16;
+  const halfH = (yesBtn.offsetHeight * grow) / 2 + 16;
+  const clearOfYes = (x, y) => x > yesCx + halfW || x + nbW < yesCx - halfW || y > yesCy + halfH || y + nbH < yesCy - halfH;
+  const hereX = noBtn.offsetLeft;
+  const hereY = noBtn.offsetTop;
+  const farFromHere = (x, y) => Math.hypot(x - hereX, y - hereY) > 80;
 
   let spot = null;
-  for (let k = 0; k < 40 && spot === null; k += 1) {
+  for (let k = 0; k < 60 && spot === null; k += 1) {
     const x = Math.random() * maxX;
     const y = Math.random() * maxY;
     if (clearOfYes(x, y) && farFromHere(x, y)) spot = { x, y };
@@ -842,12 +1231,9 @@ function dodge(e) {
     const corners = [{ x: 0, y: 0 }, { x: maxX, y: 0 }, { x: 0, y: maxY }, { x: maxX, y: maxY }];
     spot = corners
       .filter((c) => clearOfYes(c.x, c.y))
-      .sort((a, b) => Math.hypot(zone.left + b.x - nb.left, zone.top + b.y - nb.top) - Math.hypot(zone.left + a.x - nb.left, zone.top + a.y - nb.top))[0] || corners[3];
+      .sort((a, b) => Math.hypot(b.x - hereX, b.y - hereY) - Math.hypot(a.x - hereX, a.y - hereY))[0] || corners[3];
   }
-
-  noBtn.style.right = 'auto';
-  noBtn.style.left = `${spot.x}px`;
-  noBtn.style.top = `${spot.y}px`;
+  room.set('fin.no', { fx: maxX ? spot.x / maxX : 0, fy: maxY ? spot.y / maxY : 0, tries });
 }
 
 noBtn.addEventListener('pointerenter', (e) => {
@@ -864,84 +1250,24 @@ noBtn.addEventListener('click', (e) => {
 });
 
 yesBtn.addEventListener('click', () => {
-  state.yes = true;
-  save();
-  showFinaleStep('yes');
-  burst(150);
+  if (!isAsker() || performance.now() < askArmedAt) return;
+  room.set('fin', { ...finState(), step: 'yes' });
 });
 
-/* ================= Heart bursts ================= */
+room.watch('fin', renderFinale);
+room.watch('fin.no', () => { if (current === 'finale' && finState().step === 'ask') placeNo(); });
 
-const heartsCanvas = $('#hearts');
-const hctx = heartsCanvas.getContext('2d');
-const HEART_COLORS = ['#f08fa8', '#c2415f', '#f5c46b', '#f6ecdf'];
-let hearts = [];
-let heartRaf = 0;
-let heartLast = 0;
+/* ================= Hearts you can send ================= */
 
-function drawHeart(ctx, size) {
-  ctx.beginPath();
-  ctx.moveTo(0, 0.35 * size);
-  ctx.bezierCurveTo(-0.6 * size, -0.05 * size, -0.35 * size, -0.62 * size, 0, -0.28 * size);
-  ctx.bezierCurveTo(0.35 * size, -0.62 * size, 0.6 * size, -0.05 * size, 0, 0.35 * size);
-  ctx.fill();
-}
+$('#love-btn').addEventListener('click', () => {
+  burst(26);
+  room.send('love', { from: room.me });
+});
 
-function burst(count) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  heartsCanvas.width = Math.round(window.innerWidth * dpr);
-  heartsCanvas.height = Math.round(window.innerHeight * dpr);
-  hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const n = reduceMotion.matches ? Math.min(count, 14) : count;
-  for (let i = 0; i < n; i += 1) {
-    hearts.push({
-      x: window.innerWidth / 2 + (Math.random() - 0.5) * 90,
-      y: window.innerHeight * 0.62,
-      vx: (Math.random() - 0.5) * 7,
-      vy: -(4 + Math.random() * 7),
-      size: 12 + Math.random() * 20,
-      rot: (Math.random() - 0.5) * 0.8,
-      vr: (Math.random() - 0.5) * 0.05,
-      color: HEART_COLORS[i % HEART_COLORS.length],
-      life: 0,
-      max: 170 + Math.random() * 80,
-    });
-  }
-  if (!heartRaf) {
-    heartLast = performance.now();
-    heartRaf = requestAnimationFrame(heartTick);
-  }
-}
-
-function heartTick(now) {
-  const dt = Math.min(2.5, (now - heartLast) / 16.67);
-  heartLast = now;
-  hctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-  hearts = hearts.filter((p) => p.life < p.max);
-  for (const p of hearts) {
-    p.life += dt;
-    p.vy += 0.1 * dt;
-    p.vx *= 0.985;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.rot += p.vr * dt;
-    hctx.save();
-    const age = p.life / p.max;
-    hctx.globalAlpha = age < 0.6 ? 1 : Math.max(0, 1 - (age - 0.6) / 0.4);
-    hctx.translate(p.x, p.y);
-    hctx.rotate(p.rot);
-    hctx.fillStyle = p.color;
-    drawHeart(hctx, p.size);
-    hctx.restore();
-  }
-  if (hearts.length) {
-    heartRaf = requestAnimationFrame(heartTick);
-  } else {
-    heartRaf = 0;
-    hctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-  }
-}
+room.on('love', () => {
+  burst(26);
+  toast(`${nameOf(room.other)} sent you hearts`);
+});
 
 /* ================= Starry sky ================= */
 
@@ -1010,18 +1336,35 @@ document.addEventListener('visibilitychange', () => (document.hidden ? stopSky()
 
 /* ================= Start ================= */
 
-const ENTER = {
-  intro: enterIntro,
-  hub: renderHub,
-  questions: () => renderCard(false),
-  thisthat: renderPair,
-  wheel: enterWheel,
-  draw: enterDraw,
-  finale: enterFinale,
-};
+room.watch('opened', (v) => {
+  if (v === true && current === 'intro') openEnvelope();
+  render();
+});
+room.watch('screen', render);
+room.watch('visited', () => { if (current === 'hub') renderHub(); });
+room.onStatus(render);
 
 buildWheel();
 sizeSky();
 startSky();
-window.addEventListener('hashchange', route);
-route();
+
+// Runs after every deferred script, so the games in games/*.js have registered by now.
+document.addEventListener('DOMContentLoaded', () => {
+  localStorage.removeItem('yara-date-v1');
+  const wantsReset = new URLSearchParams(location.search).get('reset') === '1';
+  const hasRole = room.init();
+  if (wantsReset) {
+    const stopWatching = room.onStatus(() => {
+      if (!room.connected) return;
+      stopWatching();
+      room.reset();
+      const params = new URLSearchParams(location.search);
+      params.delete('reset');
+      const q = params.toString();
+      history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
+    });
+  }
+  if (hasRole) room.connect();
+  window.addEventListener('hashchange', onHashChange);
+  render();
+});

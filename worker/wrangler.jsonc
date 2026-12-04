@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "our-night-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "NIGHT_ROOM", "class_name": "NightRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NightRoom"] }],
+  "observability": { "enabled": true }
+}

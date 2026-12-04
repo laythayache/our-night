@@ -1,0 +1,127 @@
+/* Shared shell for the three board games. */
+.g-stack { justify-items: center; }
+.g-stack > * { width: 100%; }
+.g-stack .btn:focus-visible,
+.four-col:focus-visible,
+.ttt-cell:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
+
+.g-board { width: 100%; max-width: 420px; margin: 0 auto; -webkit-tap-highlight-color: transparent; }
+.g-result {
+  max-width: 420px;
+  margin: 0 auto;
+  text-align: center;
+  display: grid;
+  gap: 14px;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  animation: g-rise 0.45s ease-out both;
+}
+.g-result-text { margin: 0; font-family: var(--serif); font-size: 22px; line-height: 1.2; }
+.g-wins { margin: 0; text-align: center; color: var(--mist); font-size: 14px; }
+
+/* ---------- Four in a row ---------- */
+.g-four {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--plum-2);
+  box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.four-col {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: default;
+  touch-action: manipulation;
+  font: inherit;
+}
+.g-four.is-mine .four-col[aria-disabled='false'] { cursor: pointer; }
+.g-four.is-mine .four-col[aria-disabled='false']:hover { background: rgba(246, 236, 223, 0.08); }
+.four-cell {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--night);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.5);
+  position: relative;
+}
+.disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.22), inset 0 3px 4px rgba(255, 255, 255, 0.35);
+}
+.disc-layth { background: radial-gradient(circle at 35% 30%, #ffe3a6, var(--layth) 60%); }
+.disc-yara { background: radial-gradient(circle at 35% 30%, #ffc6d4, var(--yara) 60%); }
+.disc.drop { animation: g-drop 0.42s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+.four-cell.win .disc { animation: g-pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 3px var(--paper), 0 0 18px var(--paper); }
+.g-four.is-over .four-col { cursor: default; }
+
+/* ---------- Tic-tac-toe ---------- */
+.g-ttt {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--plum-2);
+  box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.ttt-cell {
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--plum);
+  cursor: default;
+  touch-action: manipulation;
+  display: grid;
+  place-items: center;
+}
+.g-ttt.is-mine .ttt-cell[aria-disabled='false'] { cursor: pointer; }
+.g-ttt.is-mine .ttt-cell[aria-disabled='false']:hover { background: #321c52; }
+.ttt-cell.win { background: rgba(246, 236, 223, 0.16); box-shadow: inset 0 0 0 2px var(--paper); }
+.mark { width: 70%; height: 70%; fill: none; stroke-width: 11; stroke-linecap: round; }
+.mark-layth { stroke: var(--layth); }
+.mark-yara { stroke: var(--yara); }
+.mark path, .mark circle { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.mark.fresh path, .mark.fresh circle { animation: g-draw 0.35s ease-out both; }
+.mark.fresh path:nth-child(2) { animation-delay: 0.15s; }
+
+/* ---------- Dots and boxes ---------- */
+.dots-svg { display: block; width: 100%; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.dots-svg .ddot { fill: var(--paper); pointer-events: none; }
+.dbox { fill: transparent; pointer-events: none; }
+.dbox.owned-layth { fill: var(--layth); fill-opacity: 0.92; }
+.dbox.owned-yara { fill: var(--yara); fill-opacity: 0.92; }
+.dbox.fresh { animation: g-pop 0.4s ease-out both; transform-box: fill-box; transform-origin: center; }
+.dbox-letter { font-family: var(--serif); font-size: 26px; font-weight: 600; fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.dline { outline: none; cursor: default; }
+.dline .seg { stroke-linecap: round; stroke-width: 5; stroke: rgba(196, 182, 224, 0.24); }
+.dline .hit { fill: transparent; stroke: none; }
+.dline.drawn .seg { stroke-width: 7; }
+.dline.drawn-layth .seg { stroke: var(--layth); }
+.dline.drawn-yara .seg { stroke: var(--yara); }
+.dline.last .seg { stroke-width: 9; }
+.g-dots.is-mine .dline.free { cursor: pointer; }
+.g-dots.is-mine .dline.free:hover .seg { stroke: var(--paper); stroke-width: 7; }
+.dline.free:focus-visible .hit { stroke: var(--paper); stroke-width: 2; stroke-dasharray: 4 3; }
+
+@keyframes g-drop { from { transform: translateY(calc(var(--rows) * -110%)); } to { transform: translateY(0); } }
+@keyframes g-pulse { 50% { transform: scale(0.88); } }
+@keyframes g-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes g-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes g-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .disc.drop, .four-cell.win .disc, .mark.fresh path, .mark.fresh circle, .dbox.fresh, .g-result { animation: none; }
+}
