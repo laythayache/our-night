@@ -2,7 +2,7 @@
 
 /* ================= Content: edit freely ================= */
 
-const ROUNDS = [
+let ROUNDS = [
   {
     name: 'Light',
     questions: [
@@ -44,7 +44,7 @@ const ROUNDS = [
   },
 ];
 
-const PAIRS = [
+let PAIRS = [
   ['Coffee', 'Tea'],
   ['Sunrise', 'Sunset'],
   ['Beach', 'Mountains'],
@@ -63,7 +63,7 @@ const PAIRS = [
 ];
 
 // `other` is the person who is not doing the dare.
-const DARES = [
+let DARES = [
   { label: 'Sing', text: (other) => `Sing one line of a song that reminds you of ${other}.` },
   { label: 'Room tour', text: () => 'Give a 30-second tour of wherever you are right now.' },
   { label: 'Impression', text: (other) => `Do your best impression of ${other}.` },
@@ -74,7 +74,7 @@ const DARES = [
   { label: 'Show & tell', text: (other) => `Show ${other} your favourite thing in the room and say why.` },
 ];
 
-const PLANS = [
+let PLANS = [
   { icon: '🌅', text: 'A sunset walk by the sea' },
   { icon: '🍝', text: 'Dinner somewhere new' },
   { icon: '🍳', text: 'Cooking together' },
@@ -83,7 +83,8 @@ const PLANS = [
   { icon: '🎁', text: 'Surprise me' },
 ];
 
-const NO_LINES = ['No', 'Are you sure?', 'Think again', 'Yara…', 'Wrong button', 'Nice try', 'It only goes one way'];
+let NO_LINES = ['No', 'Are you sure?', 'Think again', 'Yara…', 'Wrong button', 'Nice try', 'It only goes one way'];
+
 
 /* ================= Helpers ================= */
 
@@ -178,7 +179,7 @@ function countdown(tag, onDone) {
 
 const heartsCanvas = $('#hearts');
 const hctx = heartsCanvas.getContext('2d');
-const HEART_COLORS = ['#f08fa8', '#c2415f', '#f5c46b', '#f6ecdf'];
+const HEART_COLORS = ['#f59ac3', '#d84a86', '#e8b4a0', '#fcf1f4'];
 let hearts = [];
 let heartRaf = 0;
 let heartLast = 0;
@@ -732,12 +733,13 @@ room.watch('tt.yara', () => { if (current === 'thisthat') renderTT(); });
 const disc = $('#wheel-disc');
 const wheelSvg = $('#wheel-svg');
 const spinBtn = $('#wheel-spin');
-const SLICE_FILL = ['#c2415f', '#f5c46b', '#4a3278', '#f08fa8'];
-const SLICE_INK = ['#fbe9ee', '#2a1745', '#f6ecdf', '#2a1745'];
+const SLICE_FILL = ['#d84a86', '#e8b4a0', '#2b1a24', '#f59ac3'];
+const SLICE_INK = ['#fbe9ee', '#2a1520', '#fcf1f4', '#2a1520'];
 let wheelSeen = -1;
 let spinning = false;
 
 function buildWheel() {
+  wheelSvg.replaceChildren();
   const n = DARES.length;
   const step = 360 / n;
   const r = 96;
@@ -752,7 +754,7 @@ function buildWheel() {
     label.textContent = dare.label;
     wheelSvg.append(label);
   });
-  wheelSvg.append(svgEl('circle', { r: 97, fill: 'none', stroke: '#f6ecdf', 'stroke-width': 2, opacity: 0.5 }));
+  wheelSvg.append(svgEl('circle', { r: 97, fill: 'none', stroke: '#fcf1f4', 'stroke-width': 2, opacity: 0.5 }));
 }
 
 function wheelState() {
@@ -848,11 +850,11 @@ const padWrap = $('#pad-wrap');
 const pctx = pad.getContext('2d');
 const padTimer = $('#pad-timer');
 const drawStart = $('#draw-start');
-const PAPER = '#f6ecdf';
+const PAPER = '#fcf1f4';
 const DRAW_SECONDS = 60;
 let padW = 0;
 let padH = 0;
-let ink = '#2a1745';
+let ink = '#2a1520';
 let brush = 4;
 let drawing = false;
 let lastPt = null;
@@ -1257,6 +1259,28 @@ yesBtn.addEventListener('click', () => {
 room.watch('fin', renderFinale);
 room.watch('fin.no', () => { if (current === 'finale' && finState().step === 'ask') placeNo(); });
 
+/* ================= Personal content from the relay ================= */
+
+// Each field replaces its public default only if it is well formed; a bad field keeps the default.
+function applyContent(c) {
+  const strings = (a) => Array.isArray(a) && a.length > 0 && a.every((x) => typeof x === 'string' && x.trim() !== '');
+  if (strings(c.letter)) $('#letter-body').replaceChildren(...c.letter.map((t) => h('p', {}, t)));
+  if (Array.isArray(c.rounds) && c.rounds.length === ROUNDS.length && c.rounds.every((r) => isObject(r) && typeof r.name === 'string' && strings(r.questions))) {
+    ROUNDS = c.rounds;
+  }
+  if (Array.isArray(c.pairs) && c.pairs.length > 0 && c.pairs.every((p) => Array.isArray(p) && p.length === 2 && strings(p))) PAIRS = c.pairs;
+  if (Array.isArray(c.dares) && c.dares.length >= 4 && c.dares.every((d) => isObject(d) && typeof d.label === 'string' && typeof d.text === 'string')) {
+    DARES = c.dares.map((d) => ({ label: d.label, text: (other) => d.text.replace(/\{other\}/g, other) }));
+    buildWheel();
+  }
+  if (Array.isArray(c.plans) && c.plans.length > 0 && c.plans.every((p) => isObject(p) && typeof p.icon === 'string' && typeof p.text === 'string')) PLANS = c.plans;
+  if (strings(c.noLines)) NO_LINES = c.noLines;
+
+  qShownId = null;
+  const refresh = { hub: renderHub, questions: renderCard, thisthat: renderTT, wheel: enterWheel, finale: renderFinale };
+  if (refresh[current]) refresh[current]();
+}
+
 /* ================= Hearts you can send ================= */
 
 $('#love-btn').addEventListener('click', () => {
@@ -1295,7 +1319,7 @@ function drawSky(now) {
   for (const s of STARS) {
     const twinkle = reduceMotion.matches ? 1 : 0.6 + 0.4 * Math.sin(t * s.speed + s.phase);
     sctx.globalAlpha = s.a * twinkle;
-    sctx.fillStyle = s.warm ? '#f5c46b' : '#f6ecdf';
+    sctx.fillStyle = s.warm ? '#e8b4a0' : '#fcf1f4';
     sctx.beginPath();
     sctx.arc(s.x * skyW, s.y * skyH, s.r, 0, Math.PI * 2);
     sctx.fill();
@@ -1343,6 +1367,7 @@ room.watch('opened', (v) => {
 room.watch('screen', render);
 room.watch('visited', () => { if (current === 'hub') renderHub(); });
 room.onStatus(render);
+room.onContent(applyContent);
 
 buildWheel();
 sizeSky();

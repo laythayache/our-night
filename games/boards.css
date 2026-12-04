@@ -45,7 +45,7 @@
   font: inherit;
 }
 .g-four.is-mine .four-col[aria-disabled='false'] { cursor: pointer; }
-.g-four.is-mine .four-col[aria-disabled='false']:hover { background: rgba(246, 236, 223, 0.08); }
+.g-four.is-mine .four-col[aria-disabled='false']:hover { background: rgba(252, 241, 244, 0.08); }
 .four-cell {
   aspect-ratio: 1;
   border-radius: 50%;
@@ -59,7 +59,7 @@
   border-radius: 50%;
   box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.22), inset 0 3px 4px rgba(255, 255, 255, 0.35);
 }
-.disc-layth { background: radial-gradient(circle at 35% 30%, #ffe3a6, var(--layth) 60%); }
+.disc-layth { background: radial-gradient(circle at 35% 30%, #f6d3c4, var(--layth) 60%); }
 .disc-yara { background: radial-gradient(circle at 35% 30%, #ffc6d4, var(--yara) 60%); }
 .disc.drop { animation: g-drop 0.42s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
 .four-cell.win .disc { animation: g-pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 3px var(--paper), 0 0 18px var(--paper); }
@@ -88,8 +88,8 @@
   place-items: center;
 }
 .g-ttt.is-mine .ttt-cell[aria-disabled='false'] { cursor: pointer; }
-.g-ttt.is-mine .ttt-cell[aria-disabled='false']:hover { background: #321c52; }
-.ttt-cell.win { background: rgba(246, 236, 223, 0.16); box-shadow: inset 0 0 0 2px var(--paper); }
+.g-ttt.is-mine .ttt-cell[aria-disabled='false']:hover { background: #2a1520; }
+.ttt-cell.win { background: rgba(252, 241, 244, 0.16); box-shadow: inset 0 0 0 2px var(--paper); }
 .mark { width: 70%; height: 70%; fill: none; stroke-width: 11; stroke-linecap: round; }
 .mark-layth { stroke: var(--layth); }
 .mark-yara { stroke: var(--yara); }
@@ -106,7 +106,7 @@
 .dbox.fresh { animation: g-pop 0.4s ease-out both; transform-box: fill-box; transform-origin: center; }
 .dbox-letter { font-family: var(--serif); font-size: 26px; font-weight: 600; fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .dline { outline: none; cursor: default; }
-.dline .seg { stroke-linecap: round; stroke-width: 5; stroke: rgba(196, 182, 224, 0.24); }
+.dline .seg { stroke-linecap: round; stroke-width: 5; stroke: rgba(226, 195, 207, 0.24); }
 .dline .hit { fill: transparent; stroke: none; }
 .dline.drawn .seg { stroke-width: 7; }
 .dline.drawn-layth .seg { stroke: var(--layth); }

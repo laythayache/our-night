@@ -27,6 +27,14 @@ class Room {
     this._status = new Set();
     this._queue = new Map();
     this._retry = 0;
+    this.content = null; // personal content, sent by the relay only after the key is accepted
+    this._contentFns = new Set();
+  }
+
+  /** fn(content) once the relay has sent the night's personal content. */
+  onContent(fn) {
+    this._contentFns.add(fn);
+    if (this.content !== null) fn(this.content);
   }
 
   get other() {
@@ -110,6 +118,10 @@ class Room {
       case 'hello':
         this.connected = true;
         this._retry = 0;
+        if (msg.content && typeof msg.content === 'object' && this.content === null) {
+          this.content = msg.content;
+          for (const fn of [...this._contentFns]) fn(this.content);
+        }
         this.present = new Set(msg.present);
         this._replaceState(msg.state || {});
         // Moves made while offline go out after the server's snapshot, so they win.

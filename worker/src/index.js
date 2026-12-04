@@ -1,4 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
+// Personal content lives outside the public repo; see content.example.js.
+import { CONTENT } from './content.js';
 
 /*
   The relay for our-night: one room, two people. Each phone holds a WebSocket to the same
@@ -70,7 +72,7 @@ export class NightRoom extends DurableObject {
     this.ctx.acceptWebSocket(server, [role]);
 
     const state = Object.fromEntries(await this.ctx.storage.list());
-    server.send(JSON.stringify({ t: 'hello', state, present: this.present() }));
+    server.send(JSON.stringify({ t: 'hello', state, present: this.present(), content: CONTENT }));
     this.broadcast({ t: 'presence', present: this.present() }, server);
     return new Response(null, { status: 101, webSocket: client });
   }
