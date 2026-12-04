@@ -8,7 +8,7 @@
   Testing shortcut: ?as=layth or ?as=yara picks the role without the "who are you" screen.
 */
 
-const RELAY_URL = 'wss://our-night-relay.REPLACE_SUBDOMAIN.workers.dev/room';
+const RELAY_URL = 'wss://our-night-relay.laythayache5.workers.dev/room';
 const ROLES = ['layth', 'yara'];
 const ROLE_NAMES = { layth: 'Layth', yara: 'Yara' };
 const ROOM_STORE = 'our-night-v2';
