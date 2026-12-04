@@ -1,5 +1,12 @@
 # Fix log
 
+## 2026-12-04: After a room wipe, an open phone skipped reveals
+
+- **Symptom:** in Mind sync, the first person to lock in a word never saw the "In sync!" reveal. Their screen said "Both words are in" and nothing more.
+- **Root cause:** games remember which round they already revealed (`lastRevealKey`, `ttRevealed`, `drawRevealed`). A wipe restarts the round numbers, so a phone that was open during the wipe thought round 1 had already been shown.
+- **Fix:** a phone that receives a wipe reloads itself, and the phone that starts a wipe with `?reset=1` navigates to a fresh load. Everything local is forgotten.
+- **Commit:** see git log, "Reload on room wipe".
+
 ## 2026-12-04: The "That one" tap could answer the final question
 
 - **Symptom:** in the two-phone test, the No button had already jumped once before Yara touched it.

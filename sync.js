@@ -130,7 +130,10 @@ class Room {
         break;
       }
       case 'reset':
+        // Games remember which rounds they already revealed; a wiped room restarts those round
+        // numbers, so a clean reload is the only way to forget all of it at once.
         this._resetLocal();
+        location.reload();
         break;
       case 'denied':
         this.fatal = 'denied';

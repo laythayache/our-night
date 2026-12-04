@@ -1361,7 +1361,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(location.search);
       params.delete('reset');
       const q = params.toString();
-      history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
+      // A real navigation, not replaceState: this page may have seen the old state before the
+      // wipe, and only a fresh load forgets it (see the 'reset' case in sync.js).
+      setTimeout(() => location.replace(location.pathname + (q ? `?${q}` : '') + '#intro'), 400);
     });
   }
   if (hasRole) room.connect();
